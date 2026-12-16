@@ -30,7 +30,8 @@ public final class DesktopStageController {
             y: screen.frame.minY + max(40, screen.frame.height * verticalRatio)
         )
         let frame = CGRect(origin: origin, size: CGSize(width: clampedWidth, height: clampedHeight))
-        let panel = panels[id] ?? NSPanel(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let style: NSWindow.StyleMask = layer == .floatingInteractive ? [.borderless, .nonactivatingPanel] : [.borderless]
+        let panel = panels[id] ?? NSPanel(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         panels[id] = panel
 
         panel.setFrame(frame, display: true)
@@ -38,14 +39,18 @@ public final class DesktopStageController {
         case .desktopInteractive:
             panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
             panel.ignoresMouseEvents = false
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         case .floatingInteractive:
             panel.level = .floating
             panel.ignoresMouseEvents = false
+            panel.isFloatingPanel = true
+            panel.hidesOnDeactivate = false
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         case .ambientClickThrough:
             panel.level = .floating
             panel.ignoresMouseEvents = true
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         }
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false

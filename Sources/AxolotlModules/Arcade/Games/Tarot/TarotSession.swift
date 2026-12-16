@@ -153,7 +153,7 @@ public final class TarotSession: ObservableObject {
         DesktopStageController.shared.show(
             id: Self.stageID,
             size: size,
-            layer: .desktopInteractive,
+            layer: .floatingInteractive,
             verticalRatio: 0.13,
             content: TarotDesktopSpreadView(session: self, catalog: catalog)
         )

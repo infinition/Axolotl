@@ -174,10 +174,11 @@ public struct NotchRootView: View {
 
     private var expandedContent: some View {
         VStack(spacing: 0) {
-            // Pure hardware notch clearance strip (never hosts buttons so menu bar never steals clicks)
+            // Non-interactive live flank info hugging the physical camera cutout
             if coordinator.metrics.hasHardwareNotch {
-                Color.clear
+                hardwareNotchFlankInfo
                     .frame(height: coordinator.metrics.closedHeight + 4)
+                    .padding(.horizontal, 26)
             }
 
             // Full interactive header cleanly below the hardware notch / menu bar
@@ -203,6 +204,60 @@ public struct NotchRootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(.spring(response: 0.32, dampingFraction: 0.84), value: coordinator.activeCategory)
         }
+    }
+
+    private var hardwareNotchFlankInfo: some View {
+        let cameraZoneWidth = coordinator.metrics.closedWidth + 24
+        return HStack(spacing: 0) {
+            // Left flank: brand mark + active live status
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(palette.accent)
+                    .frame(width: 6, height: 6)
+                Text(coordinator.catalog.text("app_name"))
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.foreground.opacity(0.92))
+                if let status = leftFlankStatusText {
+                    Text(status)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.secondaryAccent)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Reserved physical camera zone
+            Color.clear
+                .frame(width: cameraZoneWidth)
+
+            // Right flank: passive live clock + pin indicator (reserved for future AI/media/weather telemetry)
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                if coordinator.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(palette.secondaryAccent)
+                }
+                Text(Date(), style: .time)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(palette.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var leftFlankStatusText: String? {
+        if let activeGameID = coordinator.activeGameID,
+           let game = ArcadeCatalog.games.first(where: { $0.id == activeGameID }) {
+            return coordinator.catalog.text(game.titleKey)
+        }
+        let fileCount = coordinator.shelfStore.items.count
+        if fileCount > 0 {
+            return coordinator.catalog.plural(count: fileCount, oneKey: "status_files_one", otherKey: "status_files_other")
+        }
+        return nil
     }
 
     private var headerNavigationBar: some View {

@@ -16,12 +16,13 @@ private final class NotchPassthroughHostingView<Content: View>: NSHostingView<Co
     var activeHitSize: CGSize = .zero
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        let localPoint = convert(point, from: superview)
         let hitWidth = activeHitSize.width
         let hitHeight = activeHitSize.height
         let originX = (bounds.width - hitWidth) / 2
         let originY = isFlipped ? 0 : (bounds.height - hitHeight)
         let hitRect = CGRect(x: originX, y: originY, width: hitWidth, height: hitHeight)
-        guard hitRect.contains(point) else {
+        guard hitRect.contains(localPoint) else {
             return nil
         }
         return super.hitTest(point)
