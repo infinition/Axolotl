@@ -1,0 +1,265 @@
+import AxolotlKit
+import SwiftUI
+
+public enum ActiveToolTab: String, CaseIterable, Identifiable {
+    case colorPicker
+    case shortcuts
+
+    public var id: String { rawValue }
+}
+
+public struct ToolsHubView: View {
+    @ObservedObject public var colorStore: ColorPickerStore
+    @ObservedObject public var shortcutsStore: ShortcutsStore
+    public let catalog: LocalizationCatalog
+    public let palette: AxolotlPalette
+    public let onPulse: (HaloPulseKind) -> Void
+
+    @State private var selectedTab: ActiveToolTab = .colorPicker
+
+    public init(
+        colorStore: ColorPickerStore,
+        shortcutsStore: ShortcutsStore,
+        catalog: LocalizationCatalog,
+        palette: AxolotlPalette,
+        onPulse: @escaping (HaloPulseKind) -> Void
+    ) {
+        self.colorStore = colorStore
+        self.shortcutsStore = shortcutsStore
+        self.catalog = catalog
+        self.palette = palette
+        self.onPulse = onPulse
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                toolPill(
+                    title: catalog.text("tools_color_picker"),
+                    icon: "eyedropper.halffull",
+                    tab: .colorPicker
+                )
+                toolPill(
+                    title: catalog.text("tools_shortcuts"),
+                    icon: "bolt.horizontal.fill",
+                    tab: .shortcuts
+                )
+                Spacer()
+                if let notice = colorStore.copiedNotice, selectedTab == .colorPicker {
+                    Text("\(catalog.text("color_copied")): \(notice)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(palette.secondaryAccent)
+                        .lineLimit(1)
+                } else if let status = shortcutsStore.statusMessage, selectedTab == .shortcuts {
+                    Text(status)
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(palette.secondaryAccent)
+                        .lineLimit(1)
+                }
+            }
+
+            if selectedTab == .colorPicker {
+                colorPickerBody
+            } else {
+                shortcutsBody
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "puzzlepiece.extension")
+                    .font(.system(size: 9))
+                    .foregroundStyle(palette.accent)
+                Text(catalog.text("tools_upcoming_desc"))
+                    .font(.system(size: 9))
+                    .foregroundStyle(palette.muted)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func toolPill(title: String, icon: String, tab: ActiveToolTab) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                selectedTab = tab
+            }
+            if tab == .shortcuts {
+                shortcutsStore.loadIfNeeded()
+            }
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(selectedTab == tab ? .black : palette.foreground.opacity(0.85))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(selectedTab == tab ? palette.accent : palette.elevated, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var colorPickerBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    colorStore.sample {
+                        onPulse(.success)
+                    }
+                } label: {
+                    Label(catalog.text("color_pick_button"), systemImage: "eyedropper")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(palette.secondaryAccent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                if let latest = colorStore.history.first {
+                    HStack(spacing: 5) {
+                        copyFormatChip(catalog.text("color_format_hex"), value: latest.hexString)
+                        copyFormatChip(catalog.text("color_format_rgb"), value: latest.rgbString)
+                        copyFormatChip(catalog.text("color_format_swift"), value: latest.swiftUIString)
+                    }
+                }
+
+                Spacer()
+
+                if !colorStore.history.isEmpty {
+                    Button {
+                        colorStore.clear()
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 10))
+                            .foregroundStyle(palette.muted)
+                    }
+                    .buttonStyle(.plain)
+                    .help(catalog.text("color_clear_history"))
+                }
+            }
+
+            if colorStore.history.isEmpty {
+                Text(catalog.text("color_empty"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(colorStore.history) { sample in
+                            Button {
+                                colorStore.copy(sample.hexString)
+                                onPulse(.hover)
+                            } label: {
+                                VStack(spacing: 5) {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(sample.color)
+                                        .frame(width: 44, height: 34)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(.white.opacity(0.24), lineWidth: 1)
+                                        )
+                                    Text(sample.hexString)
+                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(palette.foreground)
+                                }
+                                .padding(6)
+                                .background(palette.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func copyFormatChip(_ label: String, value: String) -> some View {
+        Button {
+            colorStore.copy(value)
+            onPulse(.hover)
+        } label: {
+            Text(label)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.foreground)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(palette.elevated, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var shortcutsBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10))
+                        .foregroundStyle(palette.muted)
+                    TextField(catalog.text("shortcuts_search_placeholder"), text: $shortcutsStore.searchText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.foreground)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(palette.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                Button {
+                    shortcutsStore.refresh()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(palette.foreground)
+                        .frame(width: 24, height: 24)
+                        .background(palette.elevated, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(catalog.text("shortcuts_refresh"))
+            }
+
+            if shortcutsStore.isLoading {
+                Text(catalog.text("shortcuts_loading"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if shortcutsStore.filteredShortcuts.isEmpty {
+                Text(catalog.text("shortcuts_empty"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 7)], spacing: 7) {
+                        ForEach(shortcutsStore.filteredShortcuts.prefix(24), id: \.self) { name in
+                            Button {
+                                shortcutsStore.run(name, catalog: catalog) { ok in
+                                    onPulse(ok ? .success : .alert)
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 8))
+                                        .foregroundStyle(palette.accent)
+                                    Text(name)
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(palette.foreground)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 7)
+                                .background(palette.elevated, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .onAppear {
+            shortcutsStore.loadIfNeeded()
+        }
+    }
+}

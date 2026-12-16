@@ -1,0 +1,195 @@
+import AxolotlKit
+import SwiftUI
+
+public enum ArcadeCatalog {
+    public static let games: [MiniGameDescriptor] = [
+        MiniGameDescriptor(
+            id: "tarot",
+            titleKey: "game_tarot_title",
+            subtitleKey: "game_tarot_subtitle",
+            displayMode: .notchAndDesktop,
+            supportsNetwork: false,
+            isPlayable: true,
+            preferredExpandedSize: CGSize(width: 500, height: 390)
+        ),
+        MiniGameDescriptor(
+            id: "hangman",
+            titleKey: "game_hangman_title",
+            subtitleKey: "game_hangman_subtitle",
+            displayMode: .inlineNotch,
+            supportsNetwork: false,
+            isPlayable: true,
+            preferredExpandedSize: CGSize(width: 490, height: 295)
+        ),
+        MiniGameDescriptor(
+            id: "checkers",
+            titleKey: "game_checkers_title",
+            subtitleKey: "game_checkers_subtitle",
+            displayMode: .notchAndBoard,
+            supportsNetwork: true,
+            isPlayable: false,
+            preferredExpandedSize: CGSize(width: 480, height: 260)
+        ),
+        MiniGameDescriptor(
+            id: "battleship",
+            titleKey: "game_battleship_title",
+            subtitleKey: "game_battleship_subtitle",
+            displayMode: .notchAndBoard,
+            supportsNetwork: true,
+            isPlayable: false,
+            preferredExpandedSize: CGSize(width: 480, height: 260)
+        )
+    ]
+}
+
+public struct ArcadeHubView: View {
+    public let games: [MiniGameDescriptor]
+    @Binding public var selectedIndex: Int
+    @Binding public var activeGameID: String?
+    public let tarotSession: TarotSession
+    public let hangmanSession: HangmanSession
+    public let catalog: LocalizationCatalog
+    public let palette: AxolotlPalette
+    public let onPulse: (HaloPulseKind) -> Void
+
+    public init(
+        games: [MiniGameDescriptor] = ArcadeCatalog.games,
+        selectedIndex: Binding<Int>,
+        activeGameID: Binding<String?>,
+        tarotSession: TarotSession,
+        hangmanSession: HangmanSession,
+        catalog: LocalizationCatalog,
+        palette: AxolotlPalette,
+        onPulse: @escaping (HaloPulseKind) -> Void
+    ) {
+        self.games = games
+        self._selectedIndex = selectedIndex
+        self._activeGameID = activeGameID
+        self.tarotSession = tarotSession
+        self.hangmanSession = hangmanSession
+        self.catalog = catalog
+        self.palette = palette
+        self.onPulse = onPulse
+    }
+
+    private var selectedGame: MiniGameDescriptor {
+        games[min(max(selectedIndex, 0), games.count - 1)]
+    }
+
+    public var body: some View {
+        Group {
+            if activeGameID == "tarot" {
+                TarotNotchView(
+                    session: tarotSession,
+                    catalog: catalog,
+                    palette: palette,
+                    onBackToLibrary: {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                            activeGameID = nil
+                        }
+                        onPulse(.switchCategory)
+                    },
+                    onPulse: onPulse
+                )
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            } else if activeGameID == "hangman" {
+                HangmanNotchView(
+                    session: hangmanSession,
+                    catalog: catalog,
+                    palette: palette,
+                    onBackToLibrary: {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                            activeGameID = nil
+                        }
+                        onPulse(.switchCategory)
+                    },
+                    onPulse: onPulse
+                )
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            } else {
+                libraryCarousel
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var libraryCarousel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(catalog.text("arcade_title"))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.foreground)
+                    Text(catalog.text(selectedGame.subtitleKey))
+                        .font(.system(size: 10))
+                        .foregroundStyle(palette.muted)
+                        .lineLimit(1)
+                }
+                Spacer()
+                if selectedGame.isPlayable {
+                    Button {
+                        launch(selectedGame)
+                    } label: {
+                        Label(catalog.text("arcade_play"), systemImage: "play.fill")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(palette.accent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(catalog.text("arcade_coming_soon"))
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(palette.muted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(palette.elevated, in: Capsule())
+                }
+            }
+
+            HStack(spacing: 11) {
+                ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
+                    GameCoverCardView(
+                        game: game,
+                        catalog: catalog,
+                        isSelected: index == selectedIndex,
+                        isActive: game.id == "tarot" && !tarotSession.cards.isEmpty,
+                        onSelect: {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                                selectedIndex = index
+                            }
+                            onPulse(.hover)
+                        },
+                        onLaunch: {
+                            launch(game)
+                        }
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+
+            HStack(spacing: 6) {
+                ForEach(0..<games.count, id: \.self) { index in
+                    Capsule()
+                        .fill(index == selectedIndex ? palette.accent : palette.muted.opacity(0.35))
+                        .frame(width: index == selectedIndex ? 16 : 5, height: 4)
+                        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: selectedIndex)
+                }
+                Spacer()
+                Text(catalog.text("arcade_subtitle"))
+                    .font(.system(size: 9))
+                    .foregroundStyle(palette.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func launch(_ game: MiniGameDescriptor) {
+        guard game.isPlayable else { return }
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            activeGameID = game.id
+        }
+        onPulse(.switchCategory)
+    }
+}

@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run unit tests
+        run: swift test
+      - name: Package app
+        run: scripts/build_app.sh --dmg
+      - name: Create zip and checksums
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/Axolotl.app dist/Axolotl.zip
+          shasum -a 256 dist/Axolotl.dmg dist/Axolotl.zip > dist/checksums-sha256.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/Axolotl.dmg dist/Axolotl.zip dist/checksums-sha256.txt --generate-notes --notes "Open source builds use ad-hoc signing. Before first launch, run: xattr -cr /Applications/Axolotl.app"

@@ -1,0 +1,42 @@
+import AxolotlCore
+import CoreGraphics
+import XCTest
+
+final class NotchGeometryTests: XCTestCase {
+    func testHardwareNotchComputation() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+            safeAreaTop: 37,
+            auxLeft: CGRect(x: 0, y: 945, width: 656, height: 37),
+            auxRight: CGRect(x: 856, y: 945, width: 656, height: 37)
+        )
+        XCTAssertTrue(metrics.hasHardwareNotch)
+        XCTAssertEqual(metrics.closedWidth, 200)
+        XCTAssertEqual(metrics.closedHeight, 37)
+        XCTAssertEqual(metrics.topInset, 0)
+    }
+
+    func testNotchlessDisplayFallsBackToFloatingPill() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
+            safeAreaTop: 0,
+            auxLeft: nil,
+            auxRight: nil
+        )
+        XCTAssertFalse(metrics.hasHardwareNotch)
+        XCTAssertEqual(metrics.topInset, 6)
+        XCTAssertEqual(metrics.closedWidth, 184)
+    }
+
+    func testPanelFrameIsCenteredAtTopOfScreen() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            safeAreaTop: 34,
+            auxLeft: CGRect(x: 0, y: 866, width: 620, height: 34),
+            auxRight: CGRect(x: 820, y: 866, width: 620, height: 34)
+        )
+        let frame = metrics.panelFrame(for: CGSize(width: 480, height: 240), haloPadding: 30)
+        XCTAssertEqual(frame.midX, 720, accuracy: 1)
+        XCTAssertEqual(frame.maxY, 900, accuracy: 1)
+    }
+}

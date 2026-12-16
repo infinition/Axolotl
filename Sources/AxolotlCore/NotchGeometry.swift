@@ -1,0 +1,90 @@
+import AppKit
+import CoreGraphics
+
+public enum NotchExpansionState: String, Equatable, Sendable {
+    case collapsed
+    case peeking
+    case expanded
+}
+
+public struct NotchScreenMetrics: Equatable, Sendable {
+    public let screenFrame: CGRect
+    public let hasHardwareNotch: Bool
+    public let closedWidth: CGFloat
+    public let closedHeight: CGFloat
+    public let topInset: CGFloat
+
+    public init(
+        screenFrame: CGRect,
+        hasHardwareNotch: Bool,
+        closedWidth: CGFloat,
+        closedHeight: CGFloat,
+        topInset: CGFloat
+    ) {
+        self.screenFrame = screenFrame
+        self.hasHardwareNotch = hasHardwareNotch
+        self.closedWidth = closedWidth
+        self.closedHeight = closedHeight
+        self.topInset = topInset
+    }
+
+    public static func detect(for screen: NSScreen? = nil) -> NotchScreenMetrics {
+        let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first
+        guard let targetScreen else {
+            return NotchScreenMetrics(
+                screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                hasHardwareNotch: false,
+                closedWidth: 184,
+                closedHeight: 30,
+                topInset: 6
+            )
+        }
+        return compute(
+            screenFrame: targetScreen.frame,
+            safeAreaTop: targetScreen.safeAreaInsets.top,
+            auxLeft: targetScreen.auxiliaryTopLeftArea,
+            auxRight: targetScreen.auxiliaryTopRightArea
+        )
+    }
+
+    public static func compute(
+        screenFrame: CGRect,
+        safeAreaTop: CGFloat,
+        auxLeft: CGRect?,
+        auxRight: CGRect?
+    ) -> NotchScreenMetrics {
+        let hasNotch = safeAreaTop > 0
+        if hasNotch {
+            let detectedWidth: CGFloat
+            if let auxLeft, let auxRight, auxLeft.width > 0, auxRight.width > 0 {
+                let gap = screenFrame.width - auxLeft.width - auxRight.width
+                detectedWidth = min(max(gap, 168), 260)
+            } else {
+                detectedWidth = 204
+            }
+            return NotchScreenMetrics(
+                screenFrame: screenFrame,
+                hasHardwareNotch: true,
+                closedWidth: detectedWidth,
+                closedHeight: max(32, safeAreaTop),
+                topInset: 0
+            )
+        } else {
+            return NotchScreenMetrics(
+                screenFrame: screenFrame,
+                hasHardwareNotch: false,
+                closedWidth: 184,
+                closedHeight: 30,
+                topInset: 6
+            )
+        }
+    }
+
+    public func panelFrame(for contentSize: CGSize, haloPadding: CGFloat = 28) -> CGRect {
+        let width = min(screenFrame.width - 24, contentSize.width + haloPadding * 2)
+        let height = min(screenFrame.height - 40, contentSize.height + haloPadding + topInset)
+        let x = screenFrame.midX - width / 2
+        let y = screenFrame.maxY - height
+        return CGRect(x: x.rounded(), y: y.rounded(), width: width.rounded(), height: height.rounded())
+    }
+}

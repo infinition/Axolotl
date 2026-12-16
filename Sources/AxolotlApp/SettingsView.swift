@@ -1,0 +1,123 @@
+import AxolotlKit
+import SwiftUI
+
+public struct SettingsView: View {
+    @ObservedObject public var coordinator: AxolotlCoordinator
+    public let palette: AxolotlPalette
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text(coordinator.catalog.text("settings_title"))
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.foreground)
+                Spacer()
+                Text(coordinator.catalog.text(
+                    coordinator.metrics.hasHardwareNotch ? "settings_notch_detected" : "settings_pill_mode"
+                ))
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.secondaryAccent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(palette.elevated, in: Capsule())
+            }
+
+            HStack(spacing: 8) {
+                Text(coordinator.catalog.text("settings_appearance"))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(palette.muted)
+                    .frame(width: 82, alignment: .leading)
+                ForEach(AxolotlTheme.allCases) { theme in
+                    Button {
+                        coordinator.updateTheme(theme)
+                    } label: {
+                        Text(coordinator.catalog.text(theme.localizationKey))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(coordinator.preferences.theme == theme ? .black : palette.foreground)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                coordinator.preferences.theme == theme ? palette.accent : palette.elevated,
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+
+            HStack(spacing: 8) {
+                Text(coordinator.catalog.text("settings_modules"))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(palette.muted)
+                    .frame(width: 82, alignment: .leading)
+                ForEach(AxolotlCategory.allCases.filter(\.isOptional)) { category in
+                    let active = coordinator.preferences.enabledCategories.contains(category)
+                    Button {
+                        coordinator.toggleCategoryEnabled(category)
+                    } label: {
+                        Label(coordinator.catalog.text(category.titleKey), systemImage: category.systemImage)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(active ? .black : palette.muted)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(active ? palette.secondaryAccent : palette.elevated, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+
+            VStack(spacing: 6) {
+                toggleRow(
+                    title: coordinator.catalog.text("settings_halo_toggle"),
+                    isOn: Binding(
+                        get: { coordinator.preferences.enableHalo },
+                        set: {
+                            coordinator.preferences.enableHalo = $0
+                            coordinator.persistPreferences()
+                            if $0 { coordinator.pulse(.hover) }
+                        }
+                    )
+                )
+                toggleRow(
+                    title: coordinator.catalog.text("settings_liquid_toggle"),
+                    isOn: Binding(
+                        get: { coordinator.preferences.enableLiquidElasticity },
+                        set: {
+                            coordinator.preferences.enableLiquidElasticity = $0
+                            coordinator.persistPreferences()
+                        }
+                    )
+                )
+                toggleRow(
+                    title: coordinator.catalog.text("settings_hover_toggle"),
+                    isOn: Binding(
+                        get: { coordinator.preferences.openOnHover },
+                        set: {
+                            coordinator.preferences.openOnHover = $0
+                            coordinator.persistPreferences()
+                        }
+                    )
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func toggleRow(title: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 10.5))
+                .foregroundStyle(palette.foreground)
+            Spacer()
+            Toggle("", isOn: isOn)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(palette.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
