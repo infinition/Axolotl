@@ -17,10 +17,14 @@ public struct NotchRootView: View {
         coordinator.currentContentSize
     }
 
+    private var isExpanded: Bool {
+        coordinator.expansionState == .expanded
+    }
+
     private var liquidShape: NotchLiquidShape {
         NotchLiquidShape(
-            topEarRadius: coordinator.expansionState == .collapsed ? 10 : 16,
-            bottomCornerRadius: coordinator.expansionState == .collapsed ? 14 : 24,
+            topEarRadius: coordinator.expansionState == .collapsed ? 10 : 18,
+            bottomCornerRadius: coordinator.expansionState == .collapsed ? 12 : 24,
             dropletSag: coordinator.preferences.enableLiquidElasticity ? (isDropHovering ? 10 : coordinator.dropletSag) : 0,
             horizontalSkew: coordinator.preferences.enableLiquidElasticity ? coordinator.swipeSkew : 0,
             isAttachedToTop: coordinator.metrics.hasHardwareNotch
@@ -44,7 +48,7 @@ public struct NotchRootView: View {
                         rimShape
                             .stroke(
                                 isDropHovering
-                                    ? palette.secondaryAccent.opacity(0.85)
+                                    ? palette.secondaryAccent.opacity(0.88)
                                     : (coordinator.expansionState == .collapsed && coordinator.metrics.hasHardwareNotch ? .clear : palette.border),
                                 style: StrokeStyle(lineWidth: isDropHovering ? 1.5 : 0.8, lineCap: .round, lineJoin: .round)
                             )
@@ -60,13 +64,10 @@ public struct NotchRootView: View {
                     )
                     .shadow(
                         color: .black.opacity(coordinator.expansionState == .collapsed ? 0 : 0.48),
-                        radius: coordinator.expansionState == .collapsed ? 0 : 20,
+                        radius: coordinator.expansionState == .collapsed ? 0 : 22,
                         y: coordinator.expansionState == .collapsed ? 0 : 10
                     )
                     .padding(.top, coordinator.metrics.topInset)
-                    .onHover { hovering in
-                        coordinator.handleHoverChanged(hovering)
-                    }
                     .onTapGesture {
                         if coordinator.expansionState != .expanded {
                             coordinator.expand(to: coordinator.activeCategory)
@@ -78,9 +79,9 @@ public struct NotchRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.36, dampingFraction: 0.76), value: coordinator.expansionState)
-        .animation(.spring(response: 0.34, dampingFraction: 0.80), value: coordinator.activeCategory)
-        .animation(.spring(response: 0.34, dampingFraction: 0.80), value: coordinator.activeGameID)
+        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: coordinator.expansionState)
+        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: coordinator.activeCategory)
+        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: coordinator.activeGameID)
         .onChange(of: isDropHovering) { _, targeted in
             if targeted {
                 coordinator.expand(to: .shelf)
@@ -99,7 +100,7 @@ public struct NotchRootView: View {
             } else {
                 liquidShape
                     .fill(.ultraThinMaterial)
-                    .overlay(liquidShape.fill(Color.black.opacity(0.76)))
+                    .overlay(liquidShape.fill(Color.black.opacity(0.78)))
             }
         } else if coordinator.preferences.theme == .obsidian {
             liquidShape.fill(Color.black)
@@ -108,16 +109,25 @@ public struct NotchRootView: View {
         }
     }
 
-    @ViewBuilder
     private var notchBody: some View {
-        switch coordinator.expansionState {
-        case .collapsed:
-            collapsedContent
-        case .peeking:
-            peekingContent
-        case .expanded:
-            expandedContent
+        ZStack(alignment: .top) {
+            if coordinator.expansionState == .collapsed {
+                collapsedContent
+                    .transition(.opacity)
+            } else {
+                expandedContent
+                    .frame(width: max(contentSize.width, 540), height: contentSize.height, alignment: .top)
+                    .scaleEffect(isExpanded ? 1.0 : 0.94, anchor: .top)
+                    .opacity(isExpanded ? 1.0 : 0.0)
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)),
+                            removal: .opacity
+                        )
+                    )
+            }
         }
+        .animation(.easeOut(duration: 0.22), value: isExpanded)
     }
 
     private var collapsedContent: some View {
@@ -134,7 +144,7 @@ public struct NotchRootView: View {
             Spacer(minLength: 0)
             if !coordinator.metrics.hasHardwareNotch {
                 Circle()
-                    .fill(palette.accent.opacity(0.8))
+                    .fill(palette.accent.opacity(0.85))
                     .frame(width: 6, height: 6)
                 Text(coordinator.catalog.text("app_name"))
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
@@ -151,184 +161,127 @@ public struct NotchRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var peekingContent: some View {
-        HStack(spacing: 8) {
-            ForEach(coordinator.visibleCategories) { category in
-                Button {
-                    coordinator.expand(to: category)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: category.systemImage)
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(coordinator.catalog.text(category.titleKey))
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(coordinator.activeCategory == category ? .black : palette.foreground.opacity(0.85))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        coordinator.activeCategory == category ? palette.accent : palette.elevated,
-                        in: Capsule()
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 22)
-        .padding(.top, coordinator.metrics.hasHardwareNotch ? coordinator.metrics.closedHeight + 4 : 8)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
     private var expandedContent: some View {
-        VStack(spacing: 10) {
-            topNavigationBar
+        VStack(spacing: 0) {
+            if coordinator.metrics.hasHardwareNotch {
+                hardwareNotchTopFlanks
+                    .frame(height: coordinator.metrics.closedHeight)
+                    .padding(.horizontal, 26)
+            }
+
+            categoryRibbonBar
+                .padding(.horizontal, 26)
+                .padding(.top, coordinator.metrics.hasHardwareNotch ? 6 : 12)
+                .padding(.bottom, 10)
+
             activeModuleView
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 26)
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, coordinator.metrics.hasHardwareNotch ? 4 : 12)
-        .padding(.bottom, 16)
     }
 
-    @ViewBuilder
-    private var topNavigationBar: some View {
-        if coordinator.metrics.hasHardwareNotch {
-            HStack(spacing: 0) {
-                HStack(spacing: 5) {
-                    ForEach(coordinator.visibleCategories) { category in
-                        let selected = coordinator.activeCategory == category
-                        Button {
-                            coordinator.selectCategory(category)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: category.systemImage)
-                                    .font(.system(size: 10, weight: .semibold))
-                                if selected {
-                                    Text(coordinator.catalog.text(category.titleKey))
-                                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                        .lineLimit(1)
-                                }
-                            }
-                            .foregroundStyle(selected ? .black : palette.foreground.opacity(0.78))
-                            .padding(.horizontal, selected ? 9 : 7)
-                            .padding(.vertical, 5)
-                            .background(selected ? palette.accent : palette.elevated, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .help(coordinator.catalog.text(category.titleKey))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                // Exact hardware camera cutout clearance
-                Color.clear
-                    .frame(width: max(coordinator.metrics.closedWidth - 16, 172), height: max(coordinator.metrics.closedHeight - 6, 28))
-
-                HStack(spacing: 6) {
-                    Spacer(minLength: 0)
-                    Button {
-                        coordinator.toggleLanguage()
-                    } label: {
-                        Text(coordinator.catalog.text("locale_switch"))
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(palette.foreground.opacity(0.88))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 4)
-                            .background(palette.elevated, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        coordinator.togglePin()
-                    } label: {
-                        Image(systemName: coordinator.isPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(coordinator.isPinned ? .black : palette.foreground.opacity(0.82))
-                            .frame(width: 23, height: 23)
-                            .background(coordinator.isPinned ? palette.secondaryAccent : palette.elevated, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(coordinator.catalog.text(coordinator.isPinned ? "unpin_tooltip" : "pin_tooltip"))
-
-                    Button {
-                        coordinator.collapse(force: true)
-                    } label: {
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(palette.muted)
-                            .frame(width: 23, height: 23)
-                            .background(palette.elevated, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(coordinator.catalog.text("close_tooltip"))
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .frame(height: max(coordinator.metrics.closedHeight - 4, 30))
-        } else {
+    private var hardwareNotchTopFlanks: some View {
+        let cameraZoneWidth = coordinator.metrics.closedWidth + 24
+        return HStack(spacing: 0) {
+            // Left flank strictly outside the hardware camera cutout
             HStack(spacing: 6) {
-                HStack(spacing: 4) {
-                    ForEach(coordinator.visibleCategories) { category in
-                        Button {
-                            coordinator.selectCategory(category)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: category.systemImage)
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                Text(coordinator.catalog.text(category.titleKey))
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            }
-                            .foregroundStyle(coordinator.activeCategory == category ? .black : palette.foreground.opacity(0.82))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(
-                                coordinator.activeCategory == category ? palette.accent : palette.elevated,
-                                in: Capsule()
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                Spacer(minLength: 6)
-
-                Button {
-                    coordinator.toggleLanguage()
-                } label: {
-                    Text(coordinator.catalog.text("locale_switch"))
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(palette.foreground.opacity(0.88))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(palette.elevated, in: Capsule())
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    coordinator.togglePin()
-                } label: {
-                    Image(systemName: coordinator.isPinned ? "pin.fill" : "pin")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(coordinator.isPinned ? .black : palette.foreground.opacity(0.8))
-                        .frame(width: 23, height: 23)
-                        .background(coordinator.isPinned ? palette.secondaryAccent : palette.elevated, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help(coordinator.catalog.text(coordinator.isPinned ? "unpin_tooltip" : "pin_tooltip"))
-
-                Button {
-                    coordinator.collapse(force: true)
-                } label: {
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(palette.muted)
-                        .frame(width: 23, height: 23)
-                        .background(palette.elevated, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help(coordinator.catalog.text("close_tooltip"))
+                Circle()
+                    .fill(palette.accent)
+                    .frame(width: 6, height: 6)
+                Text(coordinator.catalog.text("app_name"))
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.foreground.opacity(0.9))
+                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Reserved physical camera zone: nothing is ever drawn here
+            Color.clear
+                .frame(width: cameraZoneWidth)
+
+            // Right flank strictly outside the hardware camera cutout
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                utilityControls
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private var categoryRibbonBar: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                ForEach(coordinator.visibleCategories) { category in
+                    let selected = coordinator.activeCategory == category
+                    Button {
+                        coordinator.selectCategory(category)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: category.systemImage)
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(coordinator.catalog.text(category.titleKey))
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(selected ? .black : palette.foreground.opacity(0.82))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(selected ? palette.accent : palette.elevated, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            if coordinator.metrics.hasHardwareNotch {
+                Text(coordinator.catalog.text("swipe_hint"))
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(palette.muted.opacity(0.75))
+            } else {
+                utilityControls
+            }
+        }
+    }
+
+    private var utilityControls: some View {
+        HStack(spacing: 6) {
+            Button {
+                coordinator.toggleLanguage()
+            } label: {
+                Text(coordinator.catalog.text("locale_switch"))
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.foreground.opacity(0.88))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(palette.elevated, in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                coordinator.togglePin()
+            } label: {
+                Image(systemName: coordinator.isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(coordinator.isPinned ? .black : palette.foreground.opacity(0.82))
+                    .frame(width: 23, height: 23)
+                    .background(coordinator.isPinned ? palette.secondaryAccent : palette.elevated, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help(coordinator.catalog.text(coordinator.isPinned ? "unpin_tooltip" : "pin_tooltip"))
+
+            Button {
+                coordinator.collapse(force: true)
+            } label: {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(palette.muted)
+                    .frame(width: 23, height: 23)
+                    .background(palette.elevated, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help(coordinator.catalog.text("close_tooltip"))
         }
     }
 

@@ -83,25 +83,26 @@ public final class AxolotlCoordinator: ObservableObject {
         case .peeking:
             return CGSize(
                 width: max(metrics.closedWidth + 240, 440),
-                height: max(notchBand + 42, 62)
+                height: max(notchBand + 46, 66)
             )
         case .expanded:
+            let extraTop = notchBand + 8
             switch activeCategory {
             case .arcade:
                 if let activeGameID,
                    let descriptor = ArcadeCatalog.games.first(where: { $0.id == activeGameID }) {
                     return CGSize(
                         width: max(descriptor.preferredExpandedSize.width, 560),
-                        height: descriptor.preferredExpandedSize.height + (metrics.hasHardwareNotch ? 12 : 0)
+                        height: descriptor.preferredExpandedSize.height + extraTop
                     )
                 }
-                return CGSize(width: 560, height: 274)
+                return CGSize(width: 560, height: 274 + extraTop)
             case .shelf:
-                return CGSize(width: 540, height: 234)
+                return CGSize(width: 540, height: 224 + extraTop)
             case .tools:
-                return CGSize(width: 540, height: 254)
+                return CGSize(width: 540, height: 244 + extraTop)
             case .settings:
-                return CGSize(width: 540, height: 280)
+                return CGSize(width: 540, height: 268 + extraTop)
             }
         }
     }
@@ -109,6 +110,9 @@ public final class AxolotlCoordinator: ObservableObject {
     public func start() {
         metrics = NotchScreenMetrics.detect()
 
+        windowController.onPointerPresenceChanged = { [weak self] inside in
+            self?.handlePointerPresenceChanged(inside)
+        }
         windowController.onExternalDragNearNotch = { [weak self] in
             self?.wakeForExternalDrop()
         }
@@ -144,8 +148,8 @@ public final class AxolotlCoordinator: ObservableObject {
         gestureMonitor.start()
         syncWindowGeometry()
 
-        // Gentle opening peek on first launch so user sees Axolotl immediately
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+        // Smooth welcome expand briefly on launch so the user confirms Axolotl is active
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
             self?.expand(to: .arcade)
         }
     }
@@ -164,8 +168,8 @@ public final class AxolotlCoordinator: ObservableObject {
         if let category, visibleCategories.contains(category) {
             activeCategory = category
         }
-        triggerLiquidBounce(sag: 8)
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.76)) {
+        triggerLiquidBounce(sag: 7)
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
             expansionState = .expanded
         }
         pulse(.switchCategory)
@@ -175,7 +179,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func peek() {
         guard expansionState == .collapsed else { return }
         triggerLiquidBounce(sag: 4)
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
             expansionState = .peeking
         }
         pulse(.hover)
@@ -186,8 +190,9 @@ public final class AxolotlCoordinator: ObservableObject {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
         if isPinned && !force { return }
+        if !force && windowController.isCursorInsidePanel() { return }
         if force { isPinned = false }
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
             expansionState = .collapsed
             swipeSkew = 0
             dropletSag = 0
@@ -195,27 +200,30 @@ public final class AxolotlCoordinator: ObservableObject {
         syncWindowGeometry()
     }
 
-    public func handleHoverChanged(_ hovering: Bool) {
+    public func handlePointerPresenceChanged(_ inside: Bool) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
 
-        if hovering {
+        if inside {
             guard preferences.openOnHover else { return }
             if expansionState == .collapsed {
                 let task = DispatchWorkItem { [weak self] in
-                    self?.peek()
+                    guard let self, self.windowController.isCursorInApproachZone() else { return }
+                    self.expand(to: self.activeCategory)
                 }
                 hoverOpenTask = task
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: task)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: task)
             }
         } else {
-            guard !isPinned else { return }
-            let delay: TimeInterval = expansionState == .peeking ? 0.24 : 0.42
+            guard !isPinned, expansionState != .collapsed else { return }
             let task = DispatchWorkItem { [weak self] in
-                self?.collapse()
+                guard let self else { return }
+                if !self.isPinned && !self.windowController.isCursorInsidePanel() {
+                    self.collapse()
+                }
             }
             hoverCloseTask = task
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: task)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42, execute: task)
         }
     }
 
