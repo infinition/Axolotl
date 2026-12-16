@@ -19,13 +19,13 @@ public enum AxolotlTheme: String, CaseIterable, Codable, Identifiable, Sendable 
         switch self {
         case .obsidian:
             AxolotlPalette(
-                surface: Color(red: 0.055, green: 0.06, blue: 0.075),
-                elevated: Color.white.opacity(0.075),
-                foreground: Color(red: 0.94, green: 0.95, blue: 0.97),
-                muted: Color(red: 0.62, green: 0.66, blue: 0.74),
+                surface: .black,
+                elevated: Color.white.opacity(0.085),
+                foreground: Color(red: 0.96, green: 0.97, blue: 0.99),
+                muted: Color(red: 0.58, green: 0.62, blue: 0.70),
                 accent: Color(red: 0.96, green: 0.48, blue: 0.62),
                 secondaryAccent: Color(red: 0.36, green: 0.80, blue: 0.96),
-                border: Color.white.opacity(0.14)
+                border: Color.white.opacity(0.11)
             )
         case .liquidGlass:
             AxolotlPalette(

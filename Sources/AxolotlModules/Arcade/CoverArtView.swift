@@ -46,17 +46,18 @@ public struct GameCoverCardView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
-                        badgePill(modeBadgeText, tint: accentColor)
-                        if game.supportsNetwork {
-                            badgePill(catalog.text("arcade_badge_network"), tint: .white.opacity(0.85))
-                        }
+                        badgePill(
+                            game.supportsNetwork ? catalog.text("arcade_badge_network") : modeBadgeText,
+                            tint: accentColor
+                        )
                         Spacer(minLength: 0)
                     }
                     Spacer()
                     Text(catalog.text(game.titleKey))
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Text(game.isPlayable
                          ? catalog.text(isActive ? "arcade_resume" : "arcade_play")
                          : catalog.text("arcade_coming_soon"))
@@ -65,7 +66,7 @@ public struct GameCoverCardView: View {
                 }
                 .padding(9)
             }
-            .frame(width: isSelected ? 116 : 96, height: isSelected ? 142 : 120)
+            .frame(width: isSelected ? 124 : 108, height: isSelected ? 142 : 122)
             .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -200,10 +201,12 @@ public struct GameCoverCardView: View {
 
     private func badgePill(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(.system(size: 7, weight: .bold, design: .monospaced))
+            .font(.system(size: 7.5, weight: .bold, design: .monospaced))
             .foregroundStyle(tint)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(.black.opacity(0.42), in: Capsule())
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2.5)
+            .background(.black.opacity(0.52), in: Capsule())
     }
 }

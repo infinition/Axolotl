@@ -71,6 +71,7 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public var currentContentSize: CGSize {
+        let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
         switch expansionState {
         case .collapsed:
             let hasLiveBadge = !shelfStore.items.isEmpty || activeGameID != nil
@@ -81,23 +82,26 @@ public final class AxolotlCoordinator: ObservableObject {
             )
         case .peeking:
             return CGSize(
-                width: max(metrics.closedWidth + 190, 392),
-                height: max(metrics.closedHeight + 24, 58)
+                width: max(metrics.closedWidth + 240, 440),
+                height: max(notchBand + 42, 62)
             )
         case .expanded:
             switch activeCategory {
             case .arcade:
                 if let activeGameID,
                    let descriptor = ArcadeCatalog.games.first(where: { $0.id == activeGameID }) {
-                    return descriptor.preferredExpandedSize
+                    return CGSize(
+                        width: max(descriptor.preferredExpandedSize.width, 560),
+                        height: descriptor.preferredExpandedSize.height + (metrics.hasHardwareNotch ? 12 : 0)
+                    )
                 }
-                return CGSize(width: 510, height: 264)
+                return CGSize(width: 560, height: 274)
             case .shelf:
-                return CGSize(width: 470, height: 224)
+                return CGSize(width: 540, height: 234)
             case .tools:
-                return CGSize(width: 480, height: 244)
+                return CGSize(width: 540, height: 254)
             case .settings:
-                return CGSize(width: 460, height: 274)
+                return CGSize(width: 540, height: 280)
             }
         }
     }

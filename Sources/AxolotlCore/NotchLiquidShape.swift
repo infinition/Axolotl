@@ -41,6 +41,15 @@ public struct NotchLiquidShape: Shape {
         if !isAttachedToTop {
             return floatingPillPath(in: rect)
         }
+        var path = openPerimeterPath(in: rect)
+        path.closeSubpath()
+        return path
+    }
+
+    public func openPerimeterPath(in rect: CGRect) -> Path {
+        if !isAttachedToTop {
+            return floatingPillPath(in: rect)
+        }
 
         let ear = min(max(topEarRadius, 6), min(rect.width * 0.14, 24))
         let br = min(max(bottomCornerRadius, 8), min((rect.width - ear * 2) * 0.45, rect.height * 0.65))
@@ -57,8 +66,8 @@ public struct NotchLiquidShape: Shape {
         // Concave left shoulder melting into the display bezel
         path.addCurve(
             to: CGPoint(x: leftBody + skew * 0.25, y: rect.minY + ear),
-            control1: CGPoint(x: leftBody * 0.72 + rect.minX * 0.28, y: rect.minY),
-            control2: CGPoint(x: leftBody + skew * 0.15, y: rect.minY + ear * 0.32)
+            control1: CGPoint(x: rect.minX + ear * 0.62, y: rect.minY),
+            control2: CGPoint(x: leftBody + skew * 0.15, y: rect.minY + ear * 0.28)
         )
 
         // Left wall
@@ -91,11 +100,10 @@ public struct NotchLiquidShape: Shape {
         // Concave right shoulder melting into the display bezel
         path.addCurve(
             to: CGPoint(x: rect.maxX, y: rect.minY),
-            control1: CGPoint(x: rightBody + skew * 0.15, y: rect.minY + ear * 0.32),
-            control2: CGPoint(x: rightBody + ear * 0.28, y: rect.minY)
+            control1: CGPoint(x: rightBody + skew * 0.15, y: rect.minY + ear * 0.28),
+            control2: CGPoint(x: rect.maxX - ear * 0.62, y: rect.minY)
         )
 
-        path.closeSubpath()
         return path
     }
 
@@ -108,6 +116,23 @@ public struct NotchLiquidShape: Shape {
             height: max(24, rect.height + dropletSag * 0.35)
         )
         return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: insetRect)
+    }
+}
+
+public struct NotchLiquidRimShape: Shape {
+    public var base: NotchLiquidShape
+
+    public init(base: NotchLiquidShape) {
+        self.base = base
+    }
+
+    public var animatableData: NotchLiquidShape.AnimatableData {
+        get { base.animatableData }
+        set { base.animatableData = newValue }
+    }
+
+    public func path(in rect: CGRect) -> Path {
+        base.openPerimeterPath(in: rect)
     }
 }
 
@@ -138,9 +163,10 @@ public struct NotchHaloOverlay: View {
     }
 
     public var body: some View {
+        let rim = NotchLiquidRimShape(base: shape)
         ZStack {
             if isEnabled && isVisible {
-                shape
+                rim
                     .stroke(
                         LinearGradient(
                             colors: [
@@ -151,13 +177,16 @@ public struct NotchHaloOverlay: View {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: 2.0
+                        style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
                     )
                     .blur(radius: 4)
                     .opacity(glowIntensity * 0.82)
 
-                shape
-                    .stroke(activeColor.opacity(0.55), lineWidth: 1.3)
+                rim
+                    .stroke(
+                        activeColor.opacity(0.55),
+                        style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round)
+                    )
                     .scaleEffect(x: 1 + rippleProgress * 0.04, y: 1 + rippleProgress * 0.055, anchor: .top)
                     .opacity((1 - rippleProgress) * 0.68)
             }

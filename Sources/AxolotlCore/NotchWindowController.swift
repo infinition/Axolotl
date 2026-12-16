@@ -6,6 +6,10 @@ public final class KeyableNotchPanel: NSPanel {
 
     public override var canBecomeKey: Bool { allowsKeyFocus }
     public override var canBecomeMain: Bool { false }
+
+    public override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
 }
 
 @MainActor
@@ -36,7 +40,7 @@ public final class NotchWindowController {
             backing: .buffered,
             defer: false
         )
-        panel.level = .statusBar
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false
@@ -46,6 +50,7 @@ public final class NotchWindowController {
         panel.isReleasedWhenClosed = false
         panel.acceptsMouseMovedEvents = true
         panel.contentView = NSHostingView(rootView: rootView)
+        panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
         self.panel = panel
 
