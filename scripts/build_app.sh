@@ -101,6 +101,7 @@ PLIST
 codesign --force --deep --sign - --identifier "$IDENTIFIER" "$APP"
 
 if [ "$INSTALL" = true ]; then
+  rm -rf "/Applications/$APP_NAME.app"
   ditto "$APP" "/Applications/$APP_NAME.app"
 fi
 
