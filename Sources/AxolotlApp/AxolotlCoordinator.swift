@@ -6,10 +6,13 @@ import SwiftUI
 
 @MainActor
 public final class AxolotlCoordinator: ObservableObject {
+    public static let standardExpandedWidth: CGFloat = 564
+
     @Published public var preferences: AxolotlPreferences
     @Published public private(set) var catalog: LocalizationCatalog
     @Published public var expansionState: NotchExpansionState = .collapsed
     @Published public var activeCategory: AxolotlCategory = .arcade
+    @Published public var categorySlideEdge: Edge = .trailing
     @Published public var isPinned: Bool = false
     @Published public var selectedGameIndex: Int = 0
     @Published public var activeGameID: String? = nil
@@ -26,6 +29,7 @@ public final class AxolotlCoordinator: ObservableObject {
 
     private var _tarotSession: TarotSession?
     private var _hangmanSession: HangmanSession?
+    private var pinStateBeforeGame: Bool?
 
     public var tarotSession: TarotSession {
         if let existing = _tarotSession {
@@ -75,43 +79,39 @@ public final class AxolotlCoordinator: ObservableObject {
         switch expansionState {
         case .collapsed:
             let hasLiveBadge = !shelfStore.items.isEmpty || activeGameID != nil
-            let extraWidth: CGFloat = hasLiveBadge ? 64 : 0
+            let extraWidth: CGFloat = hasLiveBadge ? 56 : 0
             return CGSize(
                 width: metrics.closedWidth + extraWidth,
                 height: metrics.closedHeight
             )
         case .peeking:
+            // Magnetic swell around the hardware notch as cursor approaches
             return CGSize(
-                width: max(metrics.closedWidth + 240, 440),
-                height: max(notchBand + 46, 66)
+                width: metrics.closedWidth + 54,
+                height: metrics.closedHeight + 12
             )
         case .expanded:
-            let extraTop = notchBand + 8
+            let topClearance = notchBand + 6
+            let width = Self.standardExpandedWidth
             switch activeCategory {
             case .arcade:
                 if let activeGameID,
                    let descriptor = ArcadeCatalog.games.first(where: { $0.id == activeGameID }) {
                     return CGSize(
-                        width: max(descriptor.preferredExpandedSize.width, 560),
-                        height: descriptor.preferredExpandedSize.height + extraTop
+                        width: width,
+                        height: descriptor.preferredExpandedSize.height + topClearance
                     )
                 }
-                return CGSize(width: 560, height: 274 + extraTop)
-            case .shelf:
-                return CGSize(width: 540, height: 224 + extraTop)
-            case .tools:
-                return CGSize(width: 540, height: 244 + extraTop)
-            case .settings:
-                return CGSize(width: 540, height: 268 + extraTop)
+                return CGSize(width: width, height: 282 + topClearance)
+            case .shelf, .tools, .settings:
+                return CGSize(width: width, height: 282 + topClearance)
             }
         }
     }
 
     public func start() {
-        metrics = NotchScreenMetrics.detect()
-
-        windowController.onPointerPresenceChanged = { [weak self] inside in
-            self?.handlePointerPresenceChanged(inside)
+        windowController.onPointerZoneChanged = { [weak self] zone in
+            self?.handlePointerZoneChanged(zone)
         }
         windowController.onExternalDragNearNotch = { [weak self] in
             self?.wakeForExternalDrop()
@@ -129,13 +129,14 @@ public final class AxolotlCoordinator: ObservableObject {
         }
 
         windowController.install(rootView: NotchRootView(coordinator: self))
+        metrics = windowController.metrics
 
         gestureMonitor.isPanelUnderCursor = { [weak self] in
             self?.windowController.isCursorInsidePanel() ?? false
         }
         gestureMonitor.onSwipeDragDelta = { [weak self] delta in
             guard let self, self.preferences.enableLiquidElasticity else { return }
-            withAnimation(.interactiveSpring(response: 0.18, dampingFraction: 0.72)) {
+            withAnimation(.interactiveSpring(response: 0.16, dampingFraction: 0.72)) {
                 self.swipeSkew = delta
             }
         }
@@ -148,7 +149,7 @@ public final class AxolotlCoordinator: ObservableObject {
         gestureMonitor.start()
         syncWindowGeometry()
 
-        // Smooth welcome expand briefly on launch so the user confirms Axolotl is active
+        // Smooth welcome unfold out of the hardware notch
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
             self?.expand(to: .arcade)
         }
@@ -168,8 +169,8 @@ public final class AxolotlCoordinator: ObservableObject {
         if let category, visibleCategories.contains(category) {
             activeCategory = category
         }
-        triggerLiquidBounce(sag: 7)
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
+        triggerLiquidBounce(sag: 8)
+        withAnimation(.spring(response: 0.40, dampingFraction: 0.78)) {
             expansionState = .expanded
         }
         pulse(.switchCategory)
@@ -179,7 +180,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func peek() {
         guard expansionState == .collapsed else { return }
         triggerLiquidBounce(sag: 4)
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
             expansionState = .peeking
         }
         pulse(.hover)
@@ -191,8 +192,11 @@ public final class AxolotlCoordinator: ObservableObject {
         hoverCloseTask?.cancel()
         if isPinned && !force { return }
         if !force && windowController.isCursorInsidePanel() { return }
-        if force { isPinned = false }
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+        if force {
+            isPinned = false
+            pinStateBeforeGame = nil
+        }
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
             expansionState = .collapsed
             swipeSkew = 0
             dropletSag = 0
@@ -200,22 +204,34 @@ public final class AxolotlCoordinator: ObservableObject {
         syncWindowGeometry()
     }
 
-    public func handlePointerPresenceChanged(_ inside: Bool) {
+    public func handlePointerZoneChanged(_ zone: PointerNotchZone) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
 
-        if inside {
+        switch zone {
+        case .approaching:
             guard preferences.openOnHover else { return }
             if expansionState == .collapsed {
+                peek()
+            }
+        case .insideNotch:
+            guard preferences.openOnHover else { return }
+            if expansionState != .expanded {
                 let task = DispatchWorkItem { [weak self] in
-                    guard let self, self.windowController.isCursorInApproachZone() else { return }
-                    self.expand(to: self.activeCategory)
+                    guard let self else { return }
+                    if self.windowController.currentPointerZone() == .insideNotch {
+                        self.expand(to: self.activeCategory)
+                    }
                 }
                 hoverOpenTask = task
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: task)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.055, execute: task)
             }
-        } else {
-            guard !isPinned, expansionState != .collapsed else { return }
+        case .outside:
+            if expansionState == .peeking {
+                collapse(force: true)
+                return
+            }
+            guard !isPinned, expansionState == .expanded else { return }
             let task = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 if !self.isPinned && !self.windowController.isCursorInsidePanel() {
@@ -223,22 +239,30 @@ public final class AxolotlCoordinator: ObservableObject {
                 }
             }
             hoverCloseTask = task
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42, execute: task)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: task)
         }
     }
 
-    public func selectCategory(_ category: AxolotlCategory) {
+    public func selectCategory(_ category: AxolotlCategory, slideEdge: Edge? = nil) {
         guard visibleCategories.contains(category) else { return }
         if activeCategory != category {
-            activeCategory = category
-            if category != .arcade {
-                activeGameID = nil
+            if let slideEdge {
+                categorySlideEdge = slideEdge
+            } else if let oldIdx = visibleCategories.firstIndex(of: activeCategory),
+                      let newIdx = visibleCategories.firstIndex(of: category) {
+                categorySlideEdge = newIdx >= oldIdx ? .trailing : .leading
             }
-            triggerLiquidBounce(sag: 5)
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                activeCategory = category
+                if category != .arcade && activeGameID != nil {
+                    setActiveGame(nil)
+                }
+            }
+            triggerLiquidBounce(sag: 4)
             pulse(.switchCategory)
         }
         if expansionState != .expanded {
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.76)) {
+            withAnimation(.spring(response: 0.40, dampingFraction: 0.78)) {
                 expansionState = .expanded
             }
         }
@@ -247,7 +271,18 @@ public final class AxolotlCoordinator: ObservableObject {
 
     public func setActiveGame(_ gameID: String?) {
         let previous = activeGameID
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+        if gameID != nil && previous == nil {
+            // Auto-pin when entering a game so gameplay never collapses
+            pinStateBeforeGame = isPinned
+            isPinned = true
+        } else if gameID == nil && previous != nil {
+            if let restored = pinStateBeforeGame {
+                isPinned = restored
+                pinStateBeforeGame = nil
+            }
+        }
+
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.80)) {
             activeGameID = gameID
         }
         if previous == "tarot" && gameID == nil && (_tarotSession?.cards.isEmpty ?? true) {
@@ -258,6 +293,7 @@ public final class AxolotlCoordinator: ObservableObject {
 
     public func togglePin() {
         isPinned.toggle()
+        pinStateBeforeGame = nil
         if isPinned && expansionState != .expanded {
             expand(to: activeCategory)
         }
@@ -317,9 +353,11 @@ public final class AxolotlCoordinator: ObservableObject {
             preferences.enabledCategories.append(.shelf)
         }
         activeCategory = .shelf
-        activeGameID = nil
+        if activeGameID != nil {
+            setActiveGame(nil)
+        }
         triggerLiquidBounce(sag: 11)
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.74)) {
             expansionState = .expanded
         }
         pulse(.drop)
@@ -329,18 +367,16 @@ public final class AxolotlCoordinator: ObservableObject {
     private func handleSwipe(_ direction: NotchSwipeDirection) {
         switch direction {
         case .down:
-            if expansionState == .collapsed {
-                peek()
-            } else if expansionState == .peeking {
+            if expansionState != .expanded {
                 expand(to: activeCategory)
             }
         case .up:
             collapse(force: true)
         case .left, .right:
-            guard expansionState != .collapsed else { return }
+            guard expansionState == .expanded else { return }
             let delta = direction == .left ? 1 : -1
 
-            if expansionState == .expanded && activeCategory == .arcade && activeGameID == nil {
+            if activeCategory == .arcade && activeGameID == nil {
                 let candidate = selectedGameIndex + delta
                 if ArcadeCatalog.games.indices.contains(candidate) {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
@@ -355,18 +391,18 @@ public final class AxolotlCoordinator: ObservableObject {
             let categories = visibleCategories
             guard let currentIdx = categories.firstIndex(of: activeCategory), !categories.isEmpty else { return }
             let nextIdx = (currentIdx + delta + categories.count) % categories.count
-            selectCategory(categories[nextIdx])
+            selectCategory(categories[nextIdx], slideEdge: delta > 0 ? .trailing : .leading)
         }
     }
 
     private func triggerLiquidBounce(sag: CGFloat) {
         guard preferences.enableLiquidElasticity else { return }
         sagResetTask?.cancel()
-        withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) {
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.56)) {
             dropletSag = sag
         }
         let reset = DispatchWorkItem { [weak self] in
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.70)) {
                 self?.dropletSag = 0
             }
         }

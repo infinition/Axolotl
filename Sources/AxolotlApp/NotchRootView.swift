@@ -22,10 +22,20 @@ public struct NotchRootView: View {
     }
 
     private var liquidShape: NotchLiquidShape {
-        NotchLiquidShape(
-            topEarRadius: coordinator.expansionState == .collapsed ? 10 : 18,
-            bottomCornerRadius: coordinator.expansionState == .collapsed ? 12 : 24,
-            dropletSag: coordinator.preferences.enableLiquidElasticity ? (isDropHovering ? 10 : coordinator.dropletSag) : 0,
+        let earRadius: CGFloat = switch coordinator.expansionState {
+        case .collapsed: 10
+        case .peeking: 14
+        case .expanded: 20
+        }
+        let cornerRadius: CGFloat = switch coordinator.expansionState {
+        case .collapsed: 12
+        case .peeking: 16
+        case .expanded: 26
+        }
+        return NotchLiquidShape(
+            topEarRadius: earRadius,
+            bottomCornerRadius: cornerRadius,
+            dropletSag: coordinator.preferences.enableLiquidElasticity ? (isDropHovering ? 11 : coordinator.dropletSag) : 0,
             horizontalSkew: coordinator.preferences.enableLiquidElasticity ? coordinator.swipeSkew : 0,
             isAttachedToTop: coordinator.metrics.hasHardwareNotch
         )
@@ -39,49 +49,41 @@ public struct NotchRootView: View {
         ZStack(alignment: .top) {
             Color.clear
 
-            VStack(spacing: 0) {
-                notchBody
-                    .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
-                    .background(notchSurface)
-                    .clipShape(liquidShape)
-                    .overlay(
-                        rimShape
-                            .stroke(
-                                isDropHovering
-                                    ? palette.secondaryAccent.opacity(0.88)
-                                    : (coordinator.expansionState == .collapsed && coordinator.metrics.hasHardwareNotch ? .clear : palette.border),
-                                style: StrokeStyle(lineWidth: isDropHovering ? 1.5 : 0.8, lineCap: .round, lineJoin: .round)
-                            )
-                    )
-                    .overlay(
-                        NotchHaloOverlay(
-                            shape: liquidShape,
-                            pulseKind: isDropHovering ? .drop : coordinator.haloKind,
-                            pulseToken: coordinator.haloToken,
-                            isEnabled: coordinator.preferences.enableHalo,
-                            accentColor: palette.accent
+            notchContainer
+                .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
+                .background(notchSurface)
+                .clipShape(liquidShape)
+                .overlay(
+                    rimShape
+                        .stroke(
+                            isDropHovering
+                                ? palette.secondaryAccent.opacity(0.90)
+                                : (coordinator.expansionState == .collapsed && coordinator.metrics.hasHardwareNotch ? .clear : palette.border),
+                            style: StrokeStyle(lineWidth: isDropHovering ? 1.6 : 0.85, lineCap: .round, lineJoin: .round)
                         )
+                )
+                .overlay(
+                    NotchHaloOverlay(
+                        shape: liquidShape,
+                        pulseKind: isDropHovering ? .drop : coordinator.haloKind,
+                        pulseToken: coordinator.haloToken,
+                        isEnabled: coordinator.preferences.enableHalo,
+                        accentColor: palette.accent
                     )
-                    .shadow(
-                        color: .black.opacity(coordinator.expansionState == .collapsed ? 0 : 0.48),
-                        radius: coordinator.expansionState == .collapsed ? 0 : 22,
-                        y: coordinator.expansionState == .collapsed ? 0 : 10
-                    )
-                    .padding(.top, coordinator.metrics.topInset)
-                    .onTapGesture {
-                        if coordinator.expansionState != .expanded {
-                            coordinator.expand(to: coordinator.activeCategory)
-                        }
-                    }
-                    .onDrop(of: [UTType.fileURL], isTargeted: $isDropHovering) { providers in
-                        handleDirectNotchDrop(providers)
-                    }
-            }
+                )
+                .shadow(
+                    color: .black.opacity(isExpanded ? 0.52 : (coordinator.expansionState == .peeking ? 0.28 : 0)),
+                    radius: isExpanded ? 24 : 8,
+                    y: isExpanded ? 12 : 4
+                )
+                .padding(.top, coordinator.metrics.topInset)
+                .onDrop(of: [UTType.fileURL], isTargeted: $isDropHovering) { providers in
+                    handleDirectNotchDrop(providers)
+                }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: coordinator.expansionState)
-        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: coordinator.activeCategory)
-        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: coordinator.activeGameID)
+        .animation(.spring(response: 0.40, dampingFraction: 0.78), value: coordinator.expansionState)
+        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: coordinator.activeGameID)
         .onChange(of: isDropHovering) { _, targeted in
             if targeted {
                 coordinator.expand(to: .shelf)
@@ -109,30 +111,31 @@ public struct NotchRootView: View {
         }
     }
 
-    private var notchBody: some View {
+    private var notchContainer: some View {
         ZStack(alignment: .top) {
-            if coordinator.expansionState == .collapsed {
-                collapsedContent
+            if !isExpanded {
+                collapsedOrPeekingContent
                     .transition(.opacity)
-            } else {
-                expandedContent
-                    .frame(width: max(contentSize.width, 540), height: contentSize.height, alignment: .top)
-                    .scaleEffect(isExpanded ? 1.0 : 0.94, anchor: .top)
-                    .opacity(isExpanded ? 1.0 : 0.0)
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)),
-                            removal: .opacity
-                        )
-                    )
             }
+
+            // Expanded content stays fixed-width and glides smoothly out of the notch
+            expandedContent
+                .frame(width: AxolotlCoordinator.standardExpandedWidth, alignment: .top)
+                .offset(y: isExpanded ? 0 : -26)
+                .scaleEffect(x: isExpanded ? 1.0 : 0.86, y: isExpanded ? 1.0 : 0.82, anchor: .top)
+                .opacity(isExpanded ? 1.0 : 0.0)
+                .allowsHitTesting(isExpanded)
+                .animation(.spring(response: 0.38, dampingFraction: 0.80), value: isExpanded)
         }
-        .animation(.easeOut(duration: 0.22), value: isExpanded)
     }
 
-    private var collapsedContent: some View {
+    private var collapsedOrPeekingContent: some View {
         HStack(spacing: 6) {
-            if !coordinator.shelfStore.items.isEmpty {
+            if coordinator.expansionState == .peeking {
+                Circle()
+                    .fill(palette.accent)
+                    .frame(width: 6, height: 6)
+            } else if !coordinator.shelfStore.items.isEmpty {
                 Image(systemName: "tray.full.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(palette.secondaryAccent)
@@ -141,75 +144,68 @@ public struct NotchRootView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(palette.accent)
             }
+
             Spacer(minLength: 0)
+
             if !coordinator.metrics.hasHardwareNotch {
-                Circle()
-                    .fill(palette.accent.opacity(0.85))
-                    .frame(width: 6, height: 6)
                 Text(coordinator.catalog.text("app_name"))
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(palette.foreground.opacity(0.85))
+                    .foregroundStyle(palette.foreground.opacity(0.88))
                 Spacer(minLength: 0)
             }
-            if !coordinator.shelfStore.items.isEmpty {
+
+            if coordinator.expansionState == .peeking {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(palette.accent.opacity(0.9))
+            } else if !coordinator.shelfStore.items.isEmpty {
                 Text("\(coordinator.shelfStore.items.count)")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(palette.foreground)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            coordinator.expand(to: coordinator.activeCategory)
+        }
     }
 
     private var expandedContent: some View {
         VStack(spacing: 0) {
+            // Pure hardware notch clearance strip (never hosts buttons so menu bar never steals clicks)
             if coordinator.metrics.hasHardwareNotch {
-                hardwareNotchTopFlanks
-                    .frame(height: coordinator.metrics.closedHeight)
-                    .padding(.horizontal, 26)
+                Color.clear
+                    .frame(height: coordinator.metrics.closedHeight + 4)
             }
 
-            categoryRibbonBar
+            // Full interactive header cleanly below the hardware notch / menu bar
+            headerNavigationBar
                 .padding(.horizontal, 26)
-                .padding(.top, coordinator.metrics.hasHardwareNotch ? 6 : 12)
+                .padding(.top, coordinator.metrics.hasHardwareNotch ? 2 : 12)
                 .padding(.bottom, 10)
 
-            activeModuleView
-                .padding(.horizontal, 26)
-                .padding(.bottom, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // Active module content with smooth horizontal slide on category swipe
+            ZStack {
+                activeModuleView
+                    .id(coordinator.activeCategory)
+                    .transition(
+                        .asymmetric(
+                            insertion: .move(edge: coordinator.categorySlideEdge).combined(with: .opacity),
+                            removal: .move(edge: coordinator.categorySlideEdge == .trailing ? .leading : .trailing).combined(with: .opacity)
+                        )
+                    )
+            }
+            .clipped()
+            .padding(.horizontal, 26)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .animation(.spring(response: 0.32, dampingFraction: 0.84), value: coordinator.activeCategory)
         }
     }
 
-    private var hardwareNotchTopFlanks: some View {
-        let cameraZoneWidth = coordinator.metrics.closedWidth + 24
-        return HStack(spacing: 0) {
-            // Left flank strictly outside the hardware camera cutout
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(palette.accent)
-                    .frame(width: 6, height: 6)
-                Text(coordinator.catalog.text("app_name"))
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.foreground.opacity(0.9))
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Reserved physical camera zone: nothing is ever drawn here
-            Color.clear
-                .frame(width: cameraZoneWidth)
-
-            // Right flank strictly outside the hardware camera cutout
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                utilityControls
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-    }
-
-    private var categoryRibbonBar: some View {
+    private var headerNavigationBar: some View {
         HStack(spacing: 6) {
             HStack(spacing: 5) {
                 ForEach(coordinator.visibleCategories) { category in
@@ -224,9 +220,9 @@ public struct NotchRootView: View {
                                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                 .lineLimit(1)
                         }
-                        .foregroundStyle(selected ? .black : palette.foreground.opacity(0.82))
+                        .foregroundStyle(selected ? .black : palette.foreground.opacity(0.84))
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.vertical, 5.5)
                         .background(selected ? palette.accent : palette.elevated, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -235,53 +231,43 @@ public struct NotchRootView: View {
 
             Spacer(minLength: 8)
 
-            if coordinator.metrics.hasHardwareNotch {
-                Text(coordinator.catalog.text("swipe_hint"))
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(palette.muted.opacity(0.75))
-            } else {
-                utilityControls
-            }
-        }
-    }
+            HStack(spacing: 6) {
+                Button {
+                    coordinator.toggleLanguage()
+                } label: {
+                    Text(coordinator.catalog.text("locale_switch"))
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.foreground.opacity(0.9))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(palette.elevated, in: Capsule())
+                }
+                .buttonStyle(.plain)
 
-    private var utilityControls: some View {
-        HStack(spacing: 6) {
-            Button {
-                coordinator.toggleLanguage()
-            } label: {
-                Text(coordinator.catalog.text("locale_switch"))
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(palette.foreground.opacity(0.88))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(palette.elevated, in: Capsule())
-            }
-            .buttonStyle(.plain)
+                Button {
+                    coordinator.togglePin()
+                } label: {
+                    Image(systemName: coordinator.isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(coordinator.isPinned ? .black : palette.foreground.opacity(0.84))
+                        .frame(width: 25, height: 25)
+                        .background(coordinator.isPinned ? palette.secondaryAccent : palette.elevated, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(coordinator.catalog.text(coordinator.isPinned ? "unpin_tooltip" : "pin_tooltip"))
 
-            Button {
-                coordinator.togglePin()
-            } label: {
-                Image(systemName: coordinator.isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(coordinator.isPinned ? .black : palette.foreground.opacity(0.82))
-                    .frame(width: 23, height: 23)
-                    .background(coordinator.isPinned ? palette.secondaryAccent : palette.elevated, in: Circle())
+                Button {
+                    coordinator.collapse(force: true)
+                } label: {
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(palette.muted)
+                        .frame(width: 25, height: 25)
+                        .background(palette.elevated, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(coordinator.catalog.text("close_tooltip"))
             }
-            .buttonStyle(.plain)
-            .help(coordinator.catalog.text(coordinator.isPinned ? "unpin_tooltip" : "pin_tooltip"))
-
-            Button {
-                coordinator.collapse(force: true)
-            } label: {
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(palette.muted)
-                    .frame(width: 23, height: 23)
-                    .background(palette.elevated, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .help(coordinator.catalog.text("close_tooltip"))
         }
     }
 

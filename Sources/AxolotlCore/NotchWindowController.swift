@@ -12,24 +12,55 @@ public final class KeyableNotchPanel: NSPanel {
     }
 }
 
+private final class NotchPassthroughHostingView<Content: View>: NSHostingView<Content> {
+    var activeHitSize: CGSize = .zero
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hitWidth = activeHitSize.width
+        let hitHeight = activeHitSize.height
+        let originX = (bounds.width - hitWidth) / 2
+        let originY = isFlipped ? 0 : (bounds.height - hitHeight)
+        let hitRect = CGRect(x: originX, y: originY, width: hitWidth, height: hitHeight)
+        guard hitRect.contains(point) else {
+            return nil
+        }
+        return super.hitTest(point)
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+}
+
+public enum PointerNotchZone: Equatable, Sendable {
+    case outside
+    case approaching
+    case insideNotch
+}
+
 @MainActor
 public final class NotchWindowController {
+    public static let canvasSize = CGSize(width: 680, height: 520)
+
     private var panel: KeyableNotchPanel?
+    private var hostingView: NSView?
+    private var updateHitSize: ((CGSize) -> Void)?
+
     private var screenObserver: NSObjectProtocol?
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     private var globalDragMonitor: Any?
     private var globalClickMonitor: Any?
-    private var shrinkWorkItem: DispatchWorkItem?
+    private var mouseIgnoreWorkItem: DispatchWorkItem?
 
     private var dragWakeActive = false
-    private var isPointerInActiveZone = false
+    private var currentZone: PointerNotchZone = .outside
     private var activeContentSize: CGSize = .zero
     private var activeState: NotchExpansionState = .collapsed
 
     public private(set) var metrics: NotchScreenMetrics = NotchScreenMetrics.detect()
 
-    public var onPointerPresenceChanged: ((Bool) -> Void)?
+    public var onPointerZoneChanged: ((PointerNotchZone) -> Void)?
     public var onExternalDragNearNotch: (() -> Void)?
     public var onOutsideClick: (() -> Void)?
     public var onScreenMetricsChanged: ((NotchScreenMetrics) -> Void)?
@@ -37,11 +68,11 @@ public final class NotchWindowController {
     public init() {}
 
     public func install<Content: View>(rootView: Content) {
-        metrics = NotchScreenMetrics.detect()
+        metrics = detectPreferredScreenMetrics()
         activeContentSize = CGSize(width: metrics.closedWidth, height: metrics.closedHeight)
         activeState = .collapsed
-        let frame = metrics.panelFrame(for: activeContentSize, haloPadding: 14)
 
+        let frame = canvasFrame()
         let panel = KeyableNotchPanel(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -57,11 +88,22 @@ public final class NotchWindowController {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.acceptsMouseMovedEvents = true
-        panel.contentView = NSHostingView(rootView: rootView)
+        panel.ignoresMouseEvents = true
+
+        let host = NotchPassthroughHostingView(rootView: rootView)
+        host.frame = CGRect(origin: .zero, size: frame.size)
+        host.autoresizingMask = [.width, .height]
+        panel.contentView = host
+        self.hostingView = host
+        self.updateHitSize = { [weak host] size in
+            host?.activeHitSize = size
+        }
+
         panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
         self.panel = panel
 
+        syncHitRect()
         startObservers()
     }
 
@@ -71,61 +113,75 @@ public final class NotchWindowController {
         requestKeyFocus: Bool
     ) {
         guard let panel else { return }
-        shrinkWorkItem?.cancel()
+        mouseIgnoreWorkItem?.cancel()
         activeContentSize = contentSize
         activeState = state
-        panel.allowsKeyFocus = requestKeyFocus
-
-        let haloPad: CGFloat = state == .collapsed ? 14 : 32
-        let targetFrame = metrics.panelFrame(for: contentSize, haloPadding: haloPad)
+        syncHitRect()
 
         if state == .collapsed {
+            panel.allowsKeyFocus = false
             let work = DispatchWorkItem { [weak self, weak panel] in
                 guard let self, let panel, self.activeState == .collapsed else { return }
-                let collapsedFrame = self.metrics.panelFrame(for: self.activeContentSize, haloPadding: 14)
-                panel.setFrame(collapsedFrame, display: true)
+                panel.ignoresMouseEvents = true
             }
-            shrinkWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.52, execute: work)
+            mouseIgnoreWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
         } else {
-            let current = panel.frame
-            let unionWidth = max(current.width, targetFrame.width)
-            let unionHeight = max(current.height, targetFrame.height)
-            let immediateFrame = CGRect(
-                x: (metrics.screenFrame.midX - unionWidth / 2).rounded(),
-                y: (metrics.screenFrame.maxY - unionHeight).rounded(),
-                width: unionWidth.rounded(),
-                height: unionHeight.rounded()
-            )
-            panel.setFrame(immediateFrame, display: true)
-
-            if targetFrame.width < unionWidth || targetFrame.height < unionHeight {
-                let work = DispatchWorkItem { [weak self, weak panel] in
-                    guard let self, let panel, self.activeState != .collapsed else { return }
-                    panel.setFrame(targetFrame, display: true)
-                }
-                shrinkWorkItem = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.48, execute: work)
-            }
-
+            panel.ignoresMouseEvents = false
+            panel.allowsKeyFocus = true
             if requestKeyFocus {
                 NSApp.activate(ignoringOtherApps: true)
                 panel.makeKeyAndOrderFront(nil)
+            } else {
+                panel.orderFrontRegardless()
             }
         }
     }
 
     public func isCursorInsidePanel() -> Bool {
-        activeNotchScreenRect(extraMargin: 18).contains(NSEvent.mouseLocation)
+        activeNotchScreenRect(extraMargin: 22).contains(NSEvent.mouseLocation)
     }
 
-    public func isCursorInApproachZone() -> Bool {
-        approachZoneRect().contains(NSEvent.mouseLocation)
+    public func currentPointerZone() -> PointerNotchZone {
+        computePointerZone(for: NSEvent.mouseLocation)
     }
 
-    private func approachZoneRect() -> CGRect {
-        let width = max(metrics.closedWidth + 88, 280)
-        let height = max(metrics.closedHeight + 16, 48)
+    private func detectPreferredScreenMetrics() -> NotchScreenMetrics {
+        let notchedScreen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
+        return NotchScreenMetrics.detect(for: notchedScreen ?? NSScreen.main ?? NSScreen.screens.first)
+    }
+
+    private func canvasFrame() -> CGRect {
+        let w = min(Self.canvasSize.width, metrics.screenFrame.width)
+        let h = min(Self.canvasSize.height, metrics.screenFrame.height - 20)
+        return CGRect(
+            x: (metrics.screenFrame.midX - w / 2).rounded(),
+            y: (metrics.screenFrame.maxY - h).rounded(),
+            width: w.rounded(),
+            height: h.rounded()
+        )
+    }
+
+    private func syncHitRect() {
+        let hitWidth = activeContentSize.width + 16
+        let hitHeight = activeContentSize.height + metrics.topInset + 14
+        updateHitSize?(CGSize(width: hitWidth, height: hitHeight))
+    }
+
+    private func innerTriggerRect() -> CGRect {
+        let width = max(metrics.closedWidth + 64, 260)
+        let height = max(metrics.closedHeight + 18, 52)
+        return CGRect(
+            x: metrics.screenFrame.midX - width / 2,
+            y: metrics.screenFrame.maxY - height - metrics.topInset,
+            width: width,
+            height: height + metrics.topInset
+        )
+    }
+
+    private func magneticApproachRect() -> CGRect {
+        let width = max(metrics.closedWidth + 160, 360)
+        let height = max(metrics.closedHeight + 48, 84)
         return CGRect(
             x: metrics.screenFrame.midX - width / 2,
             y: metrics.screenFrame.maxY - height - metrics.topInset,
@@ -145,17 +201,27 @@ public final class NotchWindowController {
         )
     }
 
-    private func evaluatePointerLocation() {
-        let mouse = NSEvent.mouseLocation
-        let inside: Bool
-        if activeState == .collapsed {
-            inside = approachZoneRect().contains(mouse)
-        } else {
-            inside = activeNotchScreenRect(extraMargin: 20).contains(mouse) || approachZoneRect().contains(mouse)
+    private func computePointerZone(for mouse: NSPoint) -> PointerNotchZone {
+        if activeState == .expanded {
+            if activeNotchScreenRect(extraMargin: 24).contains(mouse) || innerTriggerRect().contains(mouse) {
+                return .insideNotch
+            }
+            return .outside
         }
-        if inside != isPointerInActiveZone {
-            isPointerInActiveZone = inside
-            onPointerPresenceChanged?(inside)
+        if innerTriggerRect().contains(mouse) {
+            return .insideNotch
+        }
+        if magneticApproachRect().contains(mouse) {
+            return .approaching
+        }
+        return .outside
+    }
+
+    private func evaluatePointerLocation() {
+        let zone = computePointerZone(for: NSEvent.mouseLocation)
+        if zone != currentZone {
+            currentZone = zone
+            onPointerZoneChanged?(zone)
         }
     }
 
@@ -167,7 +233,9 @@ public final class NotchWindowController {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.metrics = NotchScreenMetrics.detect()
+                self.metrics = self.detectPreferredScreenMetrics()
+                self.panel?.setFrame(self.canvasFrame(), display: true)
+                self.syncHitRect()
                 self.onScreenMetricsChanged?(self.metrics)
             }
         }
@@ -191,12 +259,12 @@ public final class NotchWindowController {
                     return
                 }
                 let mouse = NSEvent.mouseLocation
-                let zoneWidth = max(self.metrics.closedWidth + 160, 360)
+                let zoneWidth = max(self.metrics.closedWidth + 180, 380)
                 let triggerZone = CGRect(
                     x: self.metrics.screenFrame.midX - zoneWidth / 2,
-                    y: self.metrics.screenFrame.maxY - 72,
+                    y: self.metrics.screenFrame.maxY - 84,
                     width: zoneWidth,
-                    height: 72
+                    height: 84
                 )
                 if triggerZone.contains(mouse) && !self.dragWakeActive {
                     let pasteboard = NSPasteboard(name: .drag)
@@ -211,7 +279,7 @@ public final class NotchWindowController {
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                if !self.activeNotchScreenRect(extraMargin: 10).contains(NSEvent.mouseLocation) {
+                if !self.activeNotchScreenRect(extraMargin: 12).contains(NSEvent.mouseLocation) {
                     self.onOutsideClick?()
                 }
             }
@@ -219,7 +287,7 @@ public final class NotchWindowController {
     }
 
     public func teardown() {
-        shrinkWorkItem?.cancel()
+        mouseIgnoreWorkItem?.cancel()
         if let screenObserver {
             NotificationCenter.default.removeObserver(screenObserver)
         }
