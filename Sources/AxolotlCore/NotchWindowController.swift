@@ -41,7 +41,7 @@ public enum PointerNotchZone: Equatable, Sendable {
 
 @MainActor
 public final class NotchWindowController {
-    public static let canvasSize = CGSize(width: 680, height: 520)
+    public static let canvasSize = CGSize(width: 680, height: 590)
 
     private var panel: KeyableNotchPanel?
     private var hostingView: NSView?

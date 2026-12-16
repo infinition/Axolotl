@@ -10,7 +10,7 @@ public enum ArcadeCatalog {
             displayMode: .notchAndDesktop,
             supportsNetwork: false,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 500, height: 390)
+            preferredExpandedSize: CGSize(width: 564, height: 390)
         ),
         MiniGameDescriptor(
             id: "hangman",
@@ -19,25 +19,25 @@ public enum ArcadeCatalog {
             displayMode: .inlineNotch,
             supportsNetwork: false,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 490, height: 295)
+            preferredExpandedSize: CGSize(width: 564, height: 300)
         ),
         MiniGameDescriptor(
             id: "checkers",
             titleKey: "game_checkers_title",
             subtitleKey: "game_checkers_subtitle",
-            displayMode: .notchAndBoard,
+            displayMode: .inlineNotch,
             supportsNetwork: true,
-            isPlayable: false,
-            preferredExpandedSize: CGSize(width: 480, height: 260)
+            isPlayable: true,
+            preferredExpandedSize: CGSize(width: 564, height: 424)
         ),
         MiniGameDescriptor(
             id: "battleship",
             titleKey: "game_battleship_title",
             subtitleKey: "game_battleship_subtitle",
-            displayMode: .notchAndBoard,
+            displayMode: .inlineNotch,
             supportsNetwork: true,
-            isPlayable: false,
-            preferredExpandedSize: CGSize(width: 480, height: 260)
+            isPlayable: true,
+            preferredExpandedSize: CGSize(width: 564, height: 398)
         )
     ]
 }
@@ -48,6 +48,8 @@ public struct ArcadeHubView: View {
     @Binding public var activeGameID: String?
     public let tarotSession: TarotSession
     public let hangmanSession: HangmanSession
+    public let checkersSession: CheckersSession
+    public let battleshipSession: BattleshipSession
     public let catalog: LocalizationCatalog
     public let palette: AxolotlPalette
     public let onPulse: (HaloPulseKind) -> Void
@@ -58,6 +60,8 @@ public struct ArcadeHubView: View {
         activeGameID: Binding<String?>,
         tarotSession: TarotSession,
         hangmanSession: HangmanSession,
+        checkersSession: CheckersSession,
+        battleshipSession: BattleshipSession,
         catalog: LocalizationCatalog,
         palette: AxolotlPalette,
         onPulse: @escaping (HaloPulseKind) -> Void
@@ -67,6 +71,8 @@ public struct ArcadeHubView: View {
         self._activeGameID = activeGameID
         self.tarotSession = tarotSession
         self.hangmanSession = hangmanSession
+        self.checkersSession = checkersSession
+        self.battleshipSession = battleshipSession
         self.catalog = catalog
         self.palette = palette
         self.onPulse = onPulse
@@ -76,6 +82,22 @@ public struct ArcadeHubView: View {
         games[min(max(selectedIndex, 0), games.count - 1)]
     }
 
+    private func isGameResumable(_ gameID: String) -> Bool {
+        switch gameID {
+        case "tarot": !tarotSession.cards.isEmpty
+        case "checkers": checkersSession.hasResumableGame
+        case "battleship": battleshipSession.hasResumableGame
+        default: false
+        }
+    }
+
+    private func closeActiveGame() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+            activeGameID = nil
+        }
+        onPulse(.switchCategory)
+    }
+
     public var body: some View {
         Group {
             if activeGameID == "tarot" {
@@ -83,12 +105,7 @@ public struct ArcadeHubView: View {
                     session: tarotSession,
                     catalog: catalog,
                     palette: palette,
-                    onBackToLibrary: {
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                            activeGameID = nil
-                        }
-                        onPulse(.switchCategory)
-                    },
+                    onBackToLibrary: closeActiveGame,
                     onPulse: onPulse
                 )
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
@@ -97,12 +114,25 @@ public struct ArcadeHubView: View {
                     session: hangmanSession,
                     catalog: catalog,
                     palette: palette,
-                    onBackToLibrary: {
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                            activeGameID = nil
-                        }
-                        onPulse(.switchCategory)
-                    },
+                    onBackToLibrary: closeActiveGame,
+                    onPulse: onPulse
+                )
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            } else if activeGameID == "checkers" {
+                CheckersNotchView(
+                    session: checkersSession,
+                    catalog: catalog,
+                    palette: palette,
+                    onBackToLibrary: closeActiveGame,
+                    onPulse: onPulse
+                )
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            } else if activeGameID == "battleship" {
+                BattleshipNotchView(
+                    session: battleshipSession,
+                    catalog: catalog,
+                    palette: palette,
+                    onBackToLibrary: closeActiveGame,
                     onPulse: onPulse
                 )
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
@@ -130,12 +160,15 @@ public struct ArcadeHubView: View {
                     Button {
                         launch(selectedGame)
                     } label: {
-                        Label(catalog.text("arcade_play"), systemImage: "play.fill")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(palette.accent, in: Capsule())
+                        Label(
+                            catalog.text(isGameResumable(selectedGame.id) ? "arcade_resume" : "arcade_play"),
+                            systemImage: "play.fill"
+                        )
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(palette.accent, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 } else {
@@ -154,7 +187,7 @@ public struct ArcadeHubView: View {
                         game: game,
                         catalog: catalog,
                         isSelected: index == selectedIndex,
-                        isActive: game.id == "tarot" && !tarotSession.cards.isEmpty,
+                        isActive: isGameResumable(game.id),
                         onSelect: {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                                 selectedIndex = index

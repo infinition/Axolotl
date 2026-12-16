@@ -338,6 +338,8 @@ public struct NotchRootView: View {
                 ),
                 tarotSession: coordinator.tarotSession,
                 hangmanSession: coordinator.hangmanSession,
+                checkersSession: coordinator.checkersSession,
+                battleshipSession: coordinator.battleshipSession,
                 catalog: coordinator.catalog,
                 palette: palette,
                 onPulse: { coordinator.pulse($0) }

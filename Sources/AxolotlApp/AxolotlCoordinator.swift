@@ -29,6 +29,8 @@ public final class AxolotlCoordinator: ObservableObject {
 
     private var _tarotSession: TarotSession?
     private var _hangmanSession: HangmanSession?
+    private var _checkersSession: CheckersSession?
+    private var _battleshipSession: BattleshipSession?
     private var pinStateBeforeGame: Bool?
 
     public var tarotSession: TarotSession {
@@ -48,6 +50,24 @@ public final class AxolotlCoordinator: ObservableObject {
         }
         let created = HangmanSession(language: preferences.language)
         _hangmanSession = created
+        return created
+    }
+
+    public var checkersSession: CheckersSession {
+        if let existing = _checkersSession {
+            return existing
+        }
+        let created = CheckersSession()
+        _checkersSession = created
+        return created
+    }
+
+    public var battleshipSession: BattleshipSession {
+        if let existing = _battleshipSession {
+            return existing
+        }
+        let created = BattleshipSession()
+        _battleshipSession = created
         return created
     }
 
