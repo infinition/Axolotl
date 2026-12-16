@@ -118,8 +118,10 @@ public struct NotchHaloOverlay: View {
     public let isEnabled: Bool
     public let accentColor: Color
 
-    @State private var rippleProgress: CGFloat = 1
+    @State private var isVisible = false
+    @State private var rippleProgress: CGFloat = 0
     @State private var glowIntensity: CGFloat = 0
+    @State private var hideTask: DispatchWorkItem?
 
     public init(
         shape: NotchLiquidShape,
@@ -137,28 +139,27 @@ public struct NotchHaloOverlay: View {
 
     public var body: some View {
         ZStack {
-            if isEnabled && glowIntensity > 0.001 {
+            if isEnabled && isVisible {
                 shape
                     .stroke(
-                        AngularGradient(
+                        LinearGradient(
                             colors: [
-                                activeColor.opacity(0.85),
-                                accentColor.opacity(0.65),
-                                activeColor.opacity(0.35),
+                                activeColor.opacity(0.9),
+                                accentColor.opacity(0.75),
                                 activeColor.opacity(0.85)
                             ],
-                            center: .center
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         ),
-                        lineWidth: 2.2
+                        lineWidth: 2.0
                     )
-                    .blur(radius: 5)
-                    .opacity(glowIntensity * 0.85)
+                    .blur(radius: 4)
+                    .opacity(glowIntensity * 0.82)
 
                 shape
-                    .stroke(activeColor.opacity(0.55), lineWidth: 1.4)
-                    .scaleEffect(x: 1 + rippleProgress * 0.045, y: 1 + rippleProgress * 0.06, anchor: .top)
-                    .blur(radius: 1.5 + rippleProgress * 4)
-                    .opacity((1 - rippleProgress) * 0.72)
+                    .stroke(activeColor.opacity(0.55), lineWidth: 1.3)
+                    .scaleEffect(x: 1 + rippleProgress * 0.04, y: 1 + rippleProgress * 0.055, anchor: .top)
+                    .opacity((1 - rippleProgress) * 0.68)
             }
         }
         .allowsHitTesting(false)
@@ -173,13 +174,20 @@ public struct NotchHaloOverlay: View {
 
     private func triggerRipple() {
         guard isEnabled, pulseKind != .idle else { return }
+        hideTask?.cancel()
+        isVisible = true
         rippleProgress = 0
         glowIntensity = 1
-        withAnimation(.easeOut(duration: 0.68)) {
+        withAnimation(.easeOut(duration: 0.58)) {
             rippleProgress = 1
         }
-        withAnimation(.easeOut(duration: 0.82)) {
+        withAnimation(.easeOut(duration: 0.72)) {
             glowIntensity = 0
         }
+        let work = DispatchWorkItem {
+            isVisible = false
+        }
+        hideTask = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.76, execute: work)
     }
 }
