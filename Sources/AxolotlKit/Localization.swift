@@ -19,8 +19,15 @@ public final class LocalizationCatalog: Sendable {
     }
 
     public static func load(_ language: AppLanguage) -> LocalizationCatalog {
-        let url = Bundle.module.resourceURL?
-            .appendingPathComponent("Resources/locales/\(language.rawValue).json")
+        let url = Bundle.module.url(
+            forResource: language.rawValue,
+            withExtension: "json",
+            subdirectory: "Resources/locales"
+        ) ?? Bundle.module.url(
+            forResource: language.rawValue,
+            withExtension: "json",
+            subdirectory: "locales"
+        ) ?? Bundle.module.url(forResource: language.rawValue, withExtension: "json")
         guard let url,
               let data = try? Data(contentsOf: url),
               let dict = try? JSONDecoder().decode([String: String].self, from: data) else {

@@ -76,8 +76,13 @@ public struct TarotReadingRecord: Codable, Identifiable, Sendable {
 
 public enum TarotCardCatalogLoader {
     public static func load(_ language: AppLanguage) -> [String: TarotCardMeaning] {
-        guard let url = Bundle.module.resourceURL?
-            .appendingPathComponent("Resources/tarot-cards-\(language.rawValue).json"),
+        let fileName = "tarot-cards-\(language.rawValue)"
+        let url = Bundle.module.url(
+            forResource: fileName,
+            withExtension: "json",
+            subdirectory: "Resources"
+        ) ?? Bundle.module.url(forResource: fileName, withExtension: "json")
+        guard let url,
               let data = try? Data(contentsOf: url),
               let cards = try? JSONDecoder().decode([String: TarotCardMeaning].self, from: data) else {
             return [:]
@@ -102,8 +107,16 @@ public final class TarotArtCache {
         if let existing = cache.object(forKey: key) {
             return existing
         }
-        guard let url = Bundle.module.resourceURL?
-            .appendingPathComponent("Resources/CardArt/\(name).png"),
+        let url = Bundle.module.url(
+            forResource: name,
+            withExtension: "png",
+            subdirectory: "Resources/CardArt"
+        ) ?? Bundle.module.url(
+            forResource: name,
+            withExtension: "png",
+            subdirectory: "CardArt"
+        )
+        guard let url,
               let loaded = NSImage(contentsOf: url) else {
             return nil
         }
