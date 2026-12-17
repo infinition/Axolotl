@@ -49,7 +49,7 @@ Axolotl is split into four SwiftPM targets:
 
 - `AxolotlKit`: i18n JSON catalog (`en.json` / `fr.json`), themes, module protocols, `MiniGameDescriptor`, `MultiplayerTransport`, and iCloud/local JSON storage.
 - `AxolotlCore`: hardware notch detection (`auxiliaryTopLeftArea` / `auxiliaryTopRightArea`), `NotchLiquidShape`, `NotchHaloOverlay`, `NotchWindowController`, `NotchGestureMonitor`, and `DesktopStageController`.
-- `AxolotlModules`: independent `Shelf`, `Tools` (`ColorPicker`, `Shortcuts`), and `Arcade` (`Tarot`, `Hangman`, upcoming board game slots).
+- `AxolotlModules`: independent `Shelf`, `Tools` (`ColorPicker`, `Shortcuts`), and `Arcade` (`Tarot`, `Hangman`, `Checkers`, `Battleship`).
 - `AxolotlApp`: menu bar entry point, `AxolotlCoordinator`, `NotchRootView`, and `SettingsView`.
 
 ### Legal notice
@@ -93,7 +93,7 @@ Le projet est découpé en quatre cibles SwiftPM :
 
 - `AxolotlKit` : catalogue i18n JSON (`en.json` / `fr.json`), thèmes, protocoles modulaires, `MiniGameDescriptor`, `MultiplayerTransport` et persistance JSON iCloud/locale.
 - `AxolotlCore` : détection matérielle d'encoche (`auxiliaryTopLeftArea` / `auxiliaryTopRightArea`), `NotchLiquidShape`, `NotchHaloOverlay`, `NotchWindowController`, `NotchGestureMonitor` et `DesktopStageController`.
-- `AxolotlModules` : modules indépendants `Shelf`, `Tools` (`ColorPicker`, `Shortcuts`) et `Arcade` (`Tarot`, `Hangman`, emplacements des futurs jeux de plateau).
+- `AxolotlModules` : modules indépendants `Shelf`, `Tools` (`ColorPicker`, `Shortcuts`) et `Arcade` (`Tarot`, `Hangman`, `Dames`, `Bataille navale`).
 - `AxolotlApp` : point d'entrée barre de menus, `AxolotlCoordinator`, `NotchRootView` et `SettingsView`.
 
 ### Mention légale

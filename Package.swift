@@ -28,7 +28,8 @@ let package = Package(
         ),
         .executableTarget(
             name: "AxolotlApp",
-            dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules"]
+            dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules"],
+            resources: [.copy("Resources/AxolotlMenuBar.svg")]
         ),
         .testTarget(
             name: "AxolotlTests",

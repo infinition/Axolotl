@@ -30,7 +30,17 @@ struct AxolotlApp: App {
                 NSApp.terminate(nil)
             }
         } label: {
-            Label(coordinator.catalog.text("app_name"), systemImage: "drop.halffull")
+            Label(
+                title: { Text(coordinator.catalog.text("app_name")) },
+                icon: {
+                    if let url = Bundle.module.url(forResource: "AxolotlMenuBar", withExtension: "svg"),
+                       let image = NSImage(contentsOf: url) {
+                        Image(nsImage: image).renderingMode(.template)
+                    } else {
+                        Image(systemName: "drop.halffull")
+                    }
+                }
+            )
         }
         .menuBarExtraStyle(.menu)
     }
