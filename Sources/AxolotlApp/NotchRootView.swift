@@ -95,20 +95,28 @@ public struct NotchRootView: View {
     @ViewBuilder
     private var notchSurface: some View {
         if coordinator.preferences.theme == .liquidGlass {
+#if compiler(>=6.2)
             if #available(macOS 26.0, *) {
                 liquidShape
                     .fill(.clear)
                     .glassEffect(.regular.tint(Color.black.opacity(0.72)), in: liquidShape)
             } else {
-                liquidShape
-                    .fill(.ultraThinMaterial)
-                    .overlay(liquidShape.fill(Color.black.opacity(0.78)))
+                fallbackGlassSurface
             }
+#else
+            fallbackGlassSurface
+#endif
         } else if coordinator.preferences.theme == .obsidian {
             liquidShape.fill(Color.black)
         } else {
             liquidShape.fill(palette.surface)
         }
+    }
+
+    private var fallbackGlassSurface: some View {
+        liquidShape
+            .fill(.ultraThinMaterial)
+            .overlay(liquidShape.fill(Color.black.opacity(0.78)))
     }
 
     private var notchContainer: some View {
