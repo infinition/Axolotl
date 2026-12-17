@@ -38,7 +38,7 @@ mkdir -p "$CONTENTS/MacOS" "$RESOURCES"
 cp "$BIN" "$CONTENTS/MacOS/$APP_NAME"
 cp -R "$PRODUCTS"/Axolotl_*.bundle "$RESOURCES/"
 
-swift scripts/generate_icon.swift "$OUTPUT/axolotl-icon.png"
+swift scripts/generate_icon.swift "$ROOT/Assets/axolotl-icon-source.png" "$OUTPUT/axolotl-icon.png"
 mkdir -p "$ROOT/.github"
 cp "$OUTPUT/axolotl-icon.png" "$ROOT/.github/axolotl.png"
 

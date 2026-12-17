@@ -25,4 +25,10 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/Axolotl.dmg dist/Axolotl.zip dist/checksums-sha256.txt --generate-notes --notes "Open source builds use ad-hoc signing. Before first launch, run: xattr -cr /Applications/Axolotl.app"
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/Axolotl.dmg \
+            dist/Axolotl.zip \
+            dist/checksums-sha256.txt \
+            --generate-notes \
+            --notes "Open source builds use ad-hoc signing. Before first launch, run xattr -cr /Applications/Axolotl.app."
