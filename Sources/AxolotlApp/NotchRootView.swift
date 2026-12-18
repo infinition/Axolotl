@@ -7,27 +7,32 @@ import UniformTypeIdentifiers
 
 public struct NotchRootView: View {
     @ObservedObject public var coordinator: AxolotlCoordinator
+    @ObservedObject public var display: NotchDisplayState
     @State private var isDropHovering = false
 
     private var palette: AxolotlPalette {
         coordinator.preferences.theme.palette
     }
 
+    private var effectiveState: NotchExpansionState {
+        coordinator.expansionState(for: display.id)
+    }
+
     private var contentSize: CGSize {
-        coordinator.currentContentSize
+        coordinator.contentSize(for: display.metrics, state: effectiveState)
     }
 
     private var isExpanded: Bool {
-        coordinator.expansionState == .expanded
+        effectiveState == .expanded
     }
 
     private var liquidShape: NotchLiquidShape {
-        let earRadius: CGFloat = switch coordinator.expansionState {
+        let earRadius: CGFloat = switch effectiveState {
         case .collapsed: 10
         case .peeking: 14
         case .expanded: 20
         }
-        let cornerRadius: CGFloat = switch coordinator.expansionState {
+        let cornerRadius: CGFloat = switch effectiveState {
         case .collapsed: 12
         case .peeking: 16
         case .expanded: 26
@@ -37,7 +42,7 @@ public struct NotchRootView: View {
             bottomCornerRadius: cornerRadius,
             dropletSag: coordinator.preferences.enableLiquidElasticity ? (isDropHovering ? 11 : coordinator.dropletSag) : 0,
             horizontalSkew: coordinator.preferences.enableLiquidElasticity ? coordinator.swipeSkew : 0,
-            isAttachedToTop: coordinator.metrics.hasHardwareNotch
+            isAttachedToTop: display.metrics.hasHardwareNotch
         )
     }
 
@@ -58,7 +63,7 @@ public struct NotchRootView: View {
                         .stroke(
                             isDropHovering
                                 ? palette.secondaryAccent.opacity(0.90)
-                                : (coordinator.expansionState == .collapsed && coordinator.metrics.hasHardwareNotch ? .clear : palette.border),
+                                : (effectiveState == .collapsed && display.metrics.hasHardwareNotch ? .clear : palette.border),
                             style: StrokeStyle(lineWidth: isDropHovering ? 1.6 : 0.85, lineCap: .round, lineJoin: .round)
                         )
                 )
@@ -72,21 +77,21 @@ public struct NotchRootView: View {
                     )
                 )
                 .shadow(
-                    color: .black.opacity(isExpanded ? 0.52 : (coordinator.expansionState == .peeking ? 0.28 : 0)),
+                    color: .black.opacity(isExpanded ? 0.52 : (effectiveState == .peeking ? 0.28 : 0)),
                     radius: isExpanded ? 24 : 8,
                     y: isExpanded ? 12 : 4
                 )
-                .padding(.top, coordinator.metrics.topInset)
+                .padding(.top, display.metrics.topInset)
                 .onDrop(of: [UTType.fileURL], isTargeted: $isDropHovering) { providers in
                     handleDirectNotchDrop(providers)
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.40, dampingFraction: 0.78), value: coordinator.expansionState)
+        .animation(.spring(response: 0.40, dampingFraction: 0.78), value: effectiveState)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: coordinator.activeGameID)
         .onChange(of: isDropHovering) { _, targeted in
             if targeted {
-                coordinator.expand(to: .shelf)
+                coordinator.expand(to: .shelf, on: display.id)
                 coordinator.pulse(.drop)
             }
         }
@@ -129,7 +134,7 @@ public struct NotchRootView: View {
 
     private var collapsedOrPeekingContent: some View {
         HStack(spacing: 6) {
-            if coordinator.expansionState == .peeking {
+            if effectiveState == .peeking {
                 Circle()
                     .fill(palette.accent)
                     .frame(width: 6, height: 6)
@@ -145,14 +150,14 @@ public struct NotchRootView: View {
 
             Spacer(minLength: 0)
 
-            if !coordinator.metrics.hasHardwareNotch {
+            if !display.metrics.hasHardwareNotch {
                 Text(coordinator.catalog.text("app_name"))
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(palette.foreground.opacity(0.88))
                 Spacer(minLength: 0)
             }
 
-            if coordinator.expansionState == .peeking {
+            if effectiveState == .peeking {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .bold))
                     .foregroundStyle(palette.accent.opacity(0.9))
@@ -166,23 +171,23 @@ public struct NotchRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture {
-            coordinator.expand(to: coordinator.activeCategory)
+            coordinator.expand(to: coordinator.activeCategory, on: display.id)
         }
     }
 
     private var expandedContent: some View {
         VStack(spacing: 0) {
             // Non-interactive live flank info hugging the physical camera cutout
-            if coordinator.metrics.hasHardwareNotch {
+            if display.metrics.hasHardwareNotch {
                 hardwareNotchFlankInfo
-                    .frame(height: coordinator.metrics.closedHeight + 4)
+                    .frame(height: display.metrics.closedHeight + 4)
                     .padding(.horizontal, 26)
             }
 
             // Full interactive header cleanly below the hardware notch / menu bar
             headerNavigationBar
                 .padding(.horizontal, 26)
-                .padding(.top, coordinator.metrics.hasHardwareNotch ? 2 : 12)
+                .padding(.top, display.metrics.hasHardwareNotch ? 2 : 12)
                 .padding(.bottom, 10)
 
             // Active module content with smooth horizontal slide on category swipe
@@ -205,7 +210,7 @@ public struct NotchRootView: View {
     }
 
     private var hardwareNotchFlankInfo: some View {
-        let cameraZoneWidth = coordinator.metrics.closedWidth + 24
+        let cameraZoneWidth = display.metrics.closedWidth + 24
         return HStack(spacing: 0) {
             // Left flank: brand mark + active live status
             HStack(spacing: 6) {
@@ -378,7 +383,7 @@ public struct NotchRootView: View {
                 guard let url else { return }
                 Task { @MainActor in
                     if coordinator.shelfStore.add(urls: [url]) > 0 {
-                        coordinator.expand(to: .shelf)
+                        coordinator.expand(to: .shelf, on: display.id)
                         coordinator.pulse(.drop)
                     }
                 }

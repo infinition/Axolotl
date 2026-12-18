@@ -51,6 +51,25 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(approach.minY, 1123)
     }
 
+    func testPillModeHoverTriggerMatchesFloatingPill() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
+            safeAreaTop: 0,
+            auxLeft: nil,
+            auxRight: nil
+        )
+        let notch = metrics.collapsedNotchRect()
+        XCTAssertEqual(notch.midX, 1280, accuracy: 1)
+        XCTAssertEqual(notch.width, 184, accuracy: 0.5)
+        XCTAssertEqual(notch.height, 30, accuracy: 0.5)
+        XCTAssertEqual(notch.maxY, 1434, accuracy: 0.5)
+
+        let hover = metrics.hoverTriggerRect()
+        XCTAssertEqual(hover.width, 204, accuracy: 0.5)
+        XCTAssertEqual(hover.minY, 1396, accuracy: 0.5)
+        XCTAssertEqual(hover.maxY, 1434, accuracy: 0.5)
+    }
+
     func testPanelFrameIsCenteredAtTopOfScreen() {
         let metrics = NotchScreenMetrics.compute(
             screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),

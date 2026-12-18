@@ -18,6 +18,9 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var activeGameID: String? = nil
 
     @Published public private(set) var metrics: NotchScreenMetrics = NotchScreenMetrics.detect()
+    @Published public private(set) var displays: [NotchDisplayState] = []
+    @Published public private(set) var hoverDisplayID: String?
+    @Published public private(set) var expandedDisplayID: String?
     @Published public var haloKind: HaloPulseKind = .idle
     @Published public var haloToken: UUID = UUID()
     @Published public var dropletSag: CGFloat = 0
@@ -74,6 +77,8 @@ public final class AxolotlCoordinator: ObservableObject {
     private let prefsURL = AxolotlStorage.fileURL(named: "preferences.json")
     private let windowController = NotchWindowController()
     private let gestureMonitor = NotchGestureMonitor()
+    private var displayStates: [String: NotchDisplayState] = [:]
+    private var spaceObserver: NSObjectProtocol?
 
     private var hoverOpenTask: DispatchWorkItem?
     private var hoverCloseTask: DispatchWorkItem?
@@ -94,9 +99,10 @@ public final class AxolotlCoordinator: ObservableObject {
         return list
     }
 
-    public var currentContentSize: CGSize {
+    public func contentSize(for metrics: NotchScreenMetrics, state: NotchExpansionState? = nil) -> CGSize {
+        let effective = state ?? expansionState
         let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
-        switch expansionState {
+        switch effective {
         case .collapsed:
             let hasLiveBadge = !shelfStore.items.isEmpty || activeGameID != nil
             let extraWidth: CGFloat = hasLiveBadge ? 56 : 0
@@ -129,12 +135,94 @@ public final class AxolotlCoordinator: ObservableObject {
         }
     }
 
-    public func start() {
-        windowController.onPointerZoneChanged = { [weak self] zone in
-            self?.handlePointerZoneChanged(zone)
+    public var currentContentSize: CGSize {
+        contentSize(for: metrics, state: expansionState)
+    }
+
+    public func expansionState(for displayID: String) -> NotchExpansionState {
+        switch expansionState {
+        case .collapsed:
+            return .collapsed
+        case .peeking:
+            return displayID == hoverDisplayID ? .peeking : .collapsed
+        case .expanded:
+            return displayID == expandedDisplayID ? .expanded : .collapsed
         }
-        windowController.onExternalDragNearNotch = { [weak self] in
-            self?.wakeForExternalDrop()
+    }
+
+    private func upsertDisplayState(for info: NotchDisplayInfo) -> NotchDisplayState {
+        if let existing = displayStates[info.id] {
+            if existing.metrics != info.metrics {
+                existing.metrics = info.metrics
+            }
+            return existing
+        }
+        let state = NotchDisplayState(id: info.id, metrics: info.metrics)
+        displayStates[info.id] = state
+        return state
+    }
+
+    private func preferredMetrics(from infos: [NotchDisplayInfo]) -> NotchScreenMetrics {
+        if let notched = infos.first(where: { $0.metrics.hasHardwareNotch }) {
+            return notched.metrics
+        }
+        if let mouseID = windowController.displayID(underCursor: NSEvent.mouseLocation),
+           let hovered = infos.first(where: { $0.id == mouseID }) {
+            return hovered.metrics
+        }
+        return infos.first?.metrics ?? NotchScreenMetrics.detect()
+    }
+
+    private func handleDisplaysChanged(_ infos: [NotchDisplayInfo]) {
+        let incoming = Set(infos.map(\.id))
+        let stale = displayStates.keys.filter { !incoming.contains($0) }
+        for id in stale {
+            displayStates.removeValue(forKey: id)
+        }
+        displays = infos.map { upsertDisplayState(for: $0) }
+        if let expandedDisplayID, !incoming.contains(expandedDisplayID) {
+            self.expandedDisplayID = nil
+            hoverDisplayID = nil
+            if expansionState != .collapsed {
+                collapse(force: true)
+            }
+        }
+        if let hoverDisplayID, !incoming.contains(hoverDisplayID) {
+            self.hoverDisplayID = nil
+        }
+        metrics = preferredMetrics(from: infos)
+        syncWindowGeometry()
+    }
+
+    private func resolveDisplayID(_ explicit: String?) -> String? {
+        if let explicit, displayStates[explicit] != nil {
+            return explicit
+        }
+        if let hoverDisplayID, displayStates[hoverDisplayID] != nil {
+            return hoverDisplayID
+        }
+        if let expandedDisplayID, displayStates[expandedDisplayID] != nil {
+            return expandedDisplayID
+        }
+        if let mouseID = windowController.displayID(underCursor: NSEvent.mouseLocation),
+           displayStates[mouseID] != nil {
+            return mouseID
+        }
+        if let notched = displays.first(where: { $0.metrics.hasHardwareNotch }) {
+            return notched.id
+        }
+        return displays.first?.id
+    }
+
+    public func start() {
+        windowController.onDisplaysChanged = { [weak self] infos in
+            self?.handleDisplaysChanged(infos)
+        }
+        windowController.onPointerZoneChanged = { [weak self] zone, displayID in
+            self?.handlePointerZoneChanged(zone, displayID: displayID)
+        }
+        windowController.onExternalDragNearNotch = { [weak self] displayID in
+            self?.wakeForExternalDrop(on: displayID)
         }
         windowController.onOutsideClick = { [weak self] in
             guard let self else { return }
@@ -142,14 +230,22 @@ public final class AxolotlCoordinator: ObservableObject {
                 self.collapse()
             }
         }
-        windowController.onScreenMetricsChanged = { [weak self] newMetrics in
-            guard let self else { return }
-            self.metrics = newMetrics
-            self.syncWindowGeometry()
+
+        windowController.install { [weak self] info in
+            guard let self else { return AnyView(EmptyView()) }
+            let state = self.upsertDisplayState(for: info)
+            return AnyView(NotchRootView(coordinator: self, display: state))
         }
 
-        windowController.install(rootView: NotchRootView(coordinator: self))
-        metrics = windowController.metrics
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleActiveSpaceChanged()
+            }
+        }
 
         gestureMonitor.isPanelUnderCursor = { [weak self] in
             self?.windowController.isCursorInsidePanel() ?? false
@@ -183,12 +279,13 @@ public final class AxolotlCoordinator: ObservableObject {
         }
     }
 
-    public func expand(to category: AxolotlCategory? = nil) {
+    public func expand(to category: AxolotlCategory? = nil, on displayID: String? = nil) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
         if let category, visibleCategories.contains(category) {
             activeCategory = category
         }
+        expandedDisplayID = resolveDisplayID(displayID)
         triggerLiquidBounce(sag: 8)
         withAnimation(.spring(response: 0.40, dampingFraction: 0.78)) {
             expansionState = .expanded
@@ -216,6 +313,7 @@ public final class AxolotlCoordinator: ObservableObject {
             isPinned = false
             pinStateBeforeGame = nil
         }
+        expandedDisplayID = nil
         withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
             expansionState = .collapsed
             swipeSkew = 0
@@ -224,29 +322,37 @@ public final class AxolotlCoordinator: ObservableObject {
         syncWindowGeometry()
     }
 
-    public func handlePointerZoneChanged(_ zone: PointerNotchZone) {
+    public func handlePointerZoneChanged(_ zone: PointerNotchZone, displayID: String?) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
 
         switch zone {
         case .approaching:
             guard preferences.openOnHover else { return }
+            if let displayID {
+                hoverDisplayID = displayID
+            }
             if expansionState == .collapsed {
                 peek()
             }
         case .insideNotch:
             guard preferences.openOnHover else { return }
-            if expansionState != .expanded {
+            if let displayID {
+                hoverDisplayID = displayID
+            }
+            if expansionState != .expanded || expandedDisplayID != displayID {
+                let target = displayID
                 let task = DispatchWorkItem { [weak self] in
-                    guard let self else { return }
-                    if self.windowController.currentPointerZone() == .insideNotch {
-                        self.expand(to: self.activeCategory)
+                    guard let self, let target else { return }
+                    if self.windowController.currentPointerZone(for: target) == .insideNotch {
+                        self.expand(to: self.activeCategory, on: target)
                     }
                 }
                 hoverOpenTask = task
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: task)
             }
         case .outside:
+            hoverDisplayID = nil
             if expansionState == .peeking {
                 collapse(force: true)
                 return
@@ -282,6 +388,7 @@ public final class AxolotlCoordinator: ObservableObject {
             pulse(.switchCategory)
         }
         if expansionState != .expanded {
+            expandedDisplayID = resolveDisplayID(nil)
             withAnimation(.spring(response: 0.40, dampingFraction: 0.78)) {
                 expansionState = .expanded
             }
@@ -360,21 +467,38 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func syncWindowGeometry() {
-        let needsKeyboard = expansionState == .expanded && activeCategory == .arcade && activeGameID == "hangman"
-        windowController.updateWindowFrame(
-            for: currentContentSize,
-            state: expansionState,
-            requestKeyFocus: needsKeyboard
-        )
+        for (id, state) in displayStates {
+            let effective = expansionState(for: id)
+            let size = contentSize(for: state.metrics, state: effective)
+            let needsKeyboard = effective == .expanded && activeCategory == .arcade && activeGameID == "hangman"
+            windowController.updatePanel(
+                displayID: id,
+                contentSize: size,
+                state: effective,
+                requestKeyFocus: needsKeyboard
+            )
+        }
     }
 
-    private func wakeForExternalDrop() {
+    private func handleActiveSpaceChanged() {
+        windowController.resetPointerTracking()
+        hoverDisplayID = nil
+        if expansionState != .collapsed && !isPinned {
+            collapse(force: true)
+        }
+    }
+
+    private func wakeForExternalDrop(on displayID: String) {
         if !preferences.enabledCategories.contains(.shelf) {
             preferences.enabledCategories.append(.shelf)
         }
         activeCategory = .shelf
         if activeGameID != nil {
             setActiveGame(nil)
+        }
+        expandedDisplayID = resolveDisplayID(displayID)
+        if let expandedDisplayID {
+            hoverDisplayID = expandedDisplayID
         }
         triggerLiquidBounce(sag: 11)
         withAnimation(.spring(response: 0.36, dampingFraction: 0.74)) {
