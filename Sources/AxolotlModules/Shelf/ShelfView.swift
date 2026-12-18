@@ -7,6 +7,7 @@ public struct ShelfView: View {
     @ObservedObject public var store: ShelfStore
     public let catalog: LocalizationCatalog
     public let palette: AxolotlPalette
+    public let onPlay: ((URL) -> Void)?
     public let onFilesDropped: () -> Void
 
     @State private var isDropTargeted = false
@@ -15,8 +16,10 @@ public struct ShelfView: View {
         store: ShelfStore,
         catalog: LocalizationCatalog,
         palette: AxolotlPalette,
-        onFilesDropped: @escaping () -> Void
+        onFilesDropped: @escaping () -> Void,
+        onPlay: ((URL) -> Void)? = nil
     ) {
+        self.onPlay = onPlay
         self.store = store
         self.catalog = catalog
         self.palette = palette
@@ -112,6 +115,7 @@ public struct ShelfView: View {
                                 item: item,
                                 catalog: catalog,
                                 palette: palette,
+                                onPlay: onPlay,
                                 onAirDrop: { store.shareViaAirDrop(urls: [item.url]) },
                                 onReveal: { store.revealInFinder(item) },
                                 onRemove: {
@@ -164,6 +168,7 @@ private struct ShelfItemCard: View {
     let item: ShelfFileItem
     let catalog: LocalizationCatalog
     let palette: AxolotlPalette
+    let onPlay: ((URL) -> Void)?
     let onAirDrop: () -> Void
     let onReveal: () -> Void
     let onRemove: () -> Void
@@ -179,6 +184,14 @@ private struct ShelfItemCard: View {
                     .frame(width: 44, height: 44)
                     .padding(.top, 4)
 
+                if let onPlay, let type = UTType(filenameExtension: item.url.pathExtension),
+                   type.conforms(to: .audio) || type.conforms(to: .movie) {
+                    Button { onPlay(item.url) } label: {
+                        Image(systemName: type.conforms(to: .movie) ? "pip.enter" : "play.fill")
+                            .padding(6).background(.black.opacity(0.82), in: Circle()).foregroundStyle(.white)
+                    }.buttonStyle(.plain).help(catalog.text(type.conforms(to: .movie) ? "media_pip" : "media_toggle"))
+                    .offset(x: -22, y: 18)
+                }
                 if isHovered {
                     Button(action: onRemove) {
                         Image(systemName: "xmark.circle.fill")

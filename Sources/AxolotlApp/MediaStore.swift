@@ -1,0 +1,262 @@
+import AVKit
+import AxolotlKit
+import AxolotlModules
+import Combine
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor
+final class MediaStore: ObservableObject {
+    @Published private(set) var source = MusicSource.local
+    @Published private(set) var title = ""
+    @Published private(set) var artist = ""
+    @Published private(set) var album = ""
+    @Published private(set) var cover: NSImage?
+    @Published private(set) var lyrics = Lyrics()
+    @Published private(set) var playing = false
+    @Published private(set) var duration: Double = 0
+    @Published private(set) var queue = [URL]()
+    @Published private(set) var index = 0
+    @Published private(set) var problem: String?
+    @Published private(set) var searching = false
+    @Published var lines = 2
+    @Published var showLyrics = false
+
+    let player = AVPlayer()
+    private let remote = ExternalMusic()
+    private var start: Date = .now
+    private var offset: Double = 0
+    private var trackID = UUID()
+    private var loadTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
+    private var externalTask: Task<Void, Never>?
+    private var playbackObservers = Set<AnyCancellable>()
+    private var sourceObservers = Set<AnyCancellable>()
+    private var videoPanel: NSPanel?
+
+    var hasTrack: Bool { !title.isEmpty }
+    var captionCount: Int { lyrics.cues.isEmpty ? 0 : lines }
+    var hasVideo: Bool { source == .local && queue.indices.contains(index) && Self.movie(queue[index]) }
+
+    static func movie(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true
+    }
+
+    func position() -> Double {
+        let seconds = source == .local ? player.currentTime().seconds : offset + (playing ? -start.timeIntervalSinceNow : 0)
+        return seconds.isFinite ? min(max(0, seconds), max(duration, 0)) : 0
+    }
+
+    func pick(catalog: LocalizationCatalog) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio, .movie]
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK { open(panel.urls, catalog: catalog) }
+    }
+
+    func open(_ urls: [URL], catalog: LocalizationCatalog) {
+        guard !urls.isEmpty else { return }
+        stop()
+        queue = urls
+        play(0)
+        if hasVideo { showVideo(catalog: catalog) }
+    }
+
+    private func resetTrack() {
+        searchTask?.cancel()
+        loadTask?.cancel()
+        trackID = UUID()
+        problem = nil
+        searching = false
+        cover = nil
+        lyrics = Lyrics()
+        title = ""
+        artist = ""
+        album = ""
+        duration = 0
+        playing = false
+        offset = 0
+    }
+
+    func stop() {
+        externalTask?.cancel()
+        sourceObservers.removeAll()
+        playbackObservers.removeAll()
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        videoPanel?.orderOut(nil)
+        videoPanel?.contentView = nil
+        videoPanel = nil
+        source = .local
+        resetTrack()
+        queue = []
+        index = 0
+    }
+
+    func play(_ selected: Int) {
+        guard queue.indices.contains(selected) else { return }
+        playbackObservers.removeAll()
+        resetTrack()
+        index = selected
+        let url = queue[selected]
+        if !hasVideo { videoPanel?.orderOut(nil) }
+        title = url.deletingPathExtension().lastPathComponent
+        let asset = AVURLAsset(url: url)
+        let item = AVPlayerItem(asset: asset)
+        player.replaceCurrentItem(with: item)
+        let id = trackID
+        NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: item)
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                guard let self, self.trackID == id else { return }
+                if self.index + 1 < self.queue.count { self.play(self.index + 1) }
+                else { self.player.pause(); self.player.seek(to: .zero) }
+            }.store(in: &playbackObservers)
+        player.publisher(for: \.rate).receive(on: RunLoop.main).sink { [weak self] rate in
+            guard let self, self.trackID == id else { return }
+            self.playing = rate > 0
+        }.store(in: &playbackObservers)
+        item.publisher(for: \.status).receive(on: RunLoop.main).sink { [weak self] status in
+            guard let self, self.trackID == id, status == .failed else { return }
+            self.problem = "media_failure"
+            self.player.pause()
+        }.store(in: &playbackObservers)
+        player.play()
+        loadTask = Task { [weak self] in
+            let length = try? await asset.load(.duration).seconds
+            let metadata = (try? await asset.load(.commonMetadata)) ?? []
+            func field(_ key: AVMetadataKey) -> AVMetadataItem? { metadata.first { $0.commonKey == key } }
+            let name = try? await field(.commonKeyTitle)?.load(.stringValue)
+            let artist = try? await field(.commonKeyArtist)?.load(.stringValue)
+            let album = try? await field(.commonKeyAlbumName)?.load(.stringValue)
+            let artwork = try? await field(.commonKeyArtwork)?.load(.dataValue)
+            let embedded = try? await asset.load(.lyrics)
+            let sidecar = await Task.detached {
+                Self.readLyrics(url.deletingPathExtension().appendingPathExtension("lrc"))
+            }.value
+            guard let self, self.trackID == id, !Task.isCancelled else { return }
+            if let length, length.isFinite { self.duration = length }
+            if let name, !name.isEmpty { self.title = name }
+            self.artist = artist ?? ""
+            self.album = album ?? ""
+            self.cover = artwork.flatMap(NSImage.init(data:))
+            if self.lyrics.plain.isEmpty { self.lyrics = sidecar ?? Lyrics(embedded ?? "") }
+        }
+    }
+
+    func attachLyrics() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "lrc") ?? .plainText, .plainText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        searchTask?.cancel()
+        searching = false
+        if let result = Self.readLyrics(url) {
+            lyrics = result
+            problem = nil
+            showLyrics = true
+        } else { problem = "lyrics_missing" }
+    }
+
+    private nonisolated static func readLyrics(_ url: URL) -> Lyrics? {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+              values.isRegularFile == true, let size = values.fileSize, size < 1_000_000,
+              let text = try? String(contentsOf: url, encoding: .utf8), !text.isEmpty else { return nil }
+        return Lyrics(text)
+    }
+
+    func lookup() {
+        guard !artist.isEmpty, !searching else { return }
+        searching = true
+        problem = nil
+        searchTask = Task { [weak self, title, artist, duration] in
+            let result = try? await Lyrics.lookup(title: title, artist: artist, duration: duration)
+            guard !Task.isCancelled, let self else { return }
+            self.searching = false
+            if let result, !result.plain.isEmpty {
+                self.lyrics = result
+                self.showLyrics = true
+            } else { self.problem = "lyrics_missing" }
+        }
+    }
+
+    func connect(_ newSource: MusicSource) {
+        stop()
+        source = newSource
+        guard source != .local else { return }
+        let name = source == .music ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged"
+        DistributedNotificationCenter.default().publisher(for: Notification.Name(name))
+            .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.updateRemote(.read) }
+            .store(in: &sourceObservers)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)
+            .receive(on: RunLoop.main).sink { [weak self] note in
+                if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                   self?.source.bundleID == app.bundleIdentifier { self?.stop() }
+            }.store(in: &sourceObservers)
+        updateRemote(.read)
+    }
+
+    private func updateRemote(_ action: PlaybackAction) {
+        guard source != .local else { return }
+        externalTask?.cancel()
+        externalTask = Task { [weak self, source, remote] in
+            let track = try? await remote.read(source, action: action)
+            guard let self, !Task.isCancelled else { return }
+            guard let track else {
+                self.resetTrack()
+                self.problem = "remote_failure"
+                return
+            }
+            if track.title != self.title || track.artist != self.artist || track.album != self.album {
+                self.resetTrack()
+                self.title = track.title
+                self.artist = track.artist
+                self.album = track.album
+                self.lyrics = Lyrics(track.lyrics ?? "")
+                self.loadTask = Task {
+                    let data = try? await remote.cover(source, track: track)
+                    if !Task.isCancelled { self.cover = data.flatMap(NSImage.init(data:)) }
+                }
+            }
+            self.start = .now
+            self.offset = track.position
+            self.duration = track.duration
+            self.playing = track.playing
+        }
+    }
+
+    func perform(_ action: PlaybackAction) {
+        if source != .local { updateRemote(action); return }
+        switch action {
+        case .read: break
+        case .toggle: playing ? player.pause() : player.play()
+        case .next: play((index + 1) % max(1, queue.count))
+        case .previous: play(index == 0 ? queue.count - 1 : index - 1)
+        case .seek(let value): player.seek(to: CMTime(seconds: value, preferredTimescale: 600))
+        }
+    }
+
+    func showVideo(catalog: LocalizationCatalog) {
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? .main else { return }
+        let width = min(400, screen.visibleFrame.width * 0.8)
+        let height = width * 9 / 16
+        let rect = NSRect(x: screen.frame.midX - width / 2, y: screen.visibleFrame.maxY - height - 23,
+                          width: width, height: height)
+        let panel = videoPanel ?? NSPanel(contentRect: rect, styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.title = catalog.text("media_pip")
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.minSize = CGSize(width: 220, height: 130)
+        let view = AVPlayerView()
+        view.player = player
+        view.controlsStyle = .floating
+        view.allowsPictureInPicturePlayback = true
+        panel.contentView = view
+        panel.orderFrontRegardless()
+        videoPanel = panel
+    }
+}

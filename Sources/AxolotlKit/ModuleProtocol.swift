@@ -3,6 +3,7 @@ import Foundation
 
 public enum AxolotlCategory: String, CaseIterable, Codable, Identifiable, Sendable {
     case arcade
+    case media
     case today
     case shelf
     case tools
@@ -17,6 +18,7 @@ public enum AxolotlCategory: String, CaseIterable, Codable, Identifiable, Sendab
     public var systemImage: String {
         switch self {
         case .arcade: "gamecontroller.fill"
+        case .media: "music.note"
         case .today: "calendar"
         case .shelf: "tray.and.arrow.down.fill"
         case .tools: "wand.and.stars"
@@ -102,7 +104,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         enableLiquidElasticity: Bool = true,
         openOnHover: Bool = true,
         gameSoundsEnabled: Bool = true,
-        enabledCategories: [AxolotlCategory] = [.arcade, .today, .shelf, .tools, .settings]
+        enabledCategories: [AxolotlCategory] = [.arcade, .media, .today, .shelf, .tools, .settings]
     ) {
         self.language = language
         self.theme = theme
@@ -137,6 +139,9 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         self.enabledCategories = try container.decodeIfPresent([AxolotlCategory].self, forKey: .enabledCategories) ?? defaults.enabledCategories
         if !container.contains(.gesturesEnabled), enabledCategories.contains(.tools), !enabledCategories.contains(.today) {
             enabledCategories.insert(.today, at: enabledCategories.firstIndex(of: .tools) ?? 0)
+        }
+        if !container.contains(.gesturesEnabled), enabledCategories.contains(.tools), !enabledCategories.contains(.media) {
+            enabledCategories.insert(.media, at: enabledCategories.firstIndex(of: .today) ?? 0)
         }
         var seen = Set<AxolotlCategory>()
         enabledCategories = enabledCategories.filter { seen.insert($0).inserted }

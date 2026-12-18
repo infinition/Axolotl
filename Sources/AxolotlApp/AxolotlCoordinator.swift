@@ -27,6 +27,7 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var dropletSag: CGFloat = 0
     @Published public var swipeSkew: CGFloat = 0
 
+    let media = MediaStore()
     let activity = LiveActivityStore()
     private var observations = Set<AnyCancellable>()
     public let shelfStore = ShelfStore()
@@ -107,7 +108,11 @@ public final class AxolotlCoordinator: ObservableObject {
         let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
         switch effective {
         case .collapsed:
-            let hasLiveBadge = activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
+            if media.captionCount > 0 && media.playing {
+                return CGSize(width: min(metrics.screenFrame.width, max(414, metrics.closedWidth + 140)),
+                              height: metrics.closedHeight + CGFloat(media.captionCount * 18 + 7))
+            }
+            let hasLiveBadge = media.hasTrack || activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
             let extraWidth: CGFloat = hasLiveBadge ? 136 : 0
             return CGSize(
                 width: metrics.closedWidth + extraWidth,
@@ -132,6 +137,8 @@ public final class AxolotlCoordinator: ObservableObject {
                     )
                 }
                 return CGSize(width: width, height: 282 + topClearance)
+            case .media:
+                return CGSize(width: width, height: 394 + topClearance)
             case .today, .tools, .settings:
                 return CGSize(width: width, height: 360 + topClearance)
             case .shelf:
@@ -221,7 +228,7 @@ public final class AxolotlCoordinator: ObservableObject {
 
     public func start() {
         activity.start()
-        activity.objectWillChange.merge(with: shelfStore.objectWillChange)
+        activity.objectWillChange.merge(with: shelfStore.objectWillChange, media.objectWillChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
@@ -338,6 +345,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func collapse(force: Bool = false) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
+        if !force && NSApp.modalWindow != nil { return }
         if isPinned && !force { return }
         if !force && windowController.isCursorInsidePanel() { return }
         if force {
@@ -481,6 +489,8 @@ public final class AxolotlCoordinator: ObservableObject {
     public func toggleCategoryEnabled(_ category: AxolotlCategory) {
         guard category.isOptional else { return }
         if preferences.enabledCategories.contains(category) {
+            if category == .media { media.stop() }
+            if category == .today { activity.stop() }
             preferences.enabledCategories.removeAll { $0 == category }
             if activeCategory == category {
                 activeCategory = visibleCategories.first ?? .settings

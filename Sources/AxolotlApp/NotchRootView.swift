@@ -118,8 +118,13 @@ public struct NotchRootView: View {
     private var notchContainer: some View {
         ZStack(alignment: .top) {
             if !isExpanded {
-                collapsedOrPeekingContent
-                    .transition(.opacity)
+                VStack(spacing: 0) {
+                    collapsedOrPeekingContent.frame(height: display.metrics.closedHeight)
+                    if effectiveState == .collapsed && coordinator.media.playing && coordinator.media.captionCount > 0 {
+                        CaptionView(media: coordinator.media)
+                    }
+                }
+                .transition(.opacity)
             }
 
             // Expanded content stays fixed-width and glides smoothly out of the notch
@@ -137,6 +142,9 @@ public struct NotchRootView: View {
                 Circle()
                     .fill(palette.accent)
                     .frame(width: 6, height: 6)
+            } else if coordinator.media.hasTrack {
+                CoverView(media: coordinator.media, size: 23)
+                    .onTapGesture { coordinator.expand(to: .media, on: display.id) }
             } else if coordinator.activity.hasBadge {
                 Image(systemName: coordinator.activity.symbol).foregroundStyle(palette.secondaryAccent)
             } else if !coordinator.shelfStore.items.isEmpty {
@@ -162,6 +170,11 @@ public struct NotchRootView: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .bold))
                     .foregroundStyle(palette.accent.opacity(0.9))
+            } else if coordinator.media.hasTrack && coordinator.activity.end == nil && !coordinator.activity.done {
+                Button { coordinator.media.perform(.toggle) } label: {
+                    Image(systemName: coordinator.media.playing ? "pause.fill" : "play.fill")
+                        .foregroundStyle(palette.accent).frame(width: 28, height: 26)
+                }.buttonStyle(.plain)
             } else if coordinator.activity.hasBadge {
                 ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog)
                     .frame(width: 50)
@@ -278,7 +291,7 @@ public struct NotchRootView: View {
                         HStack(spacing: 5) {
                             Image(systemName: category.systemImage)
                                 .font(.system(size: 10, weight: .semibold))
-                            if category != .settings || selected {
+                            if selected || (category != .settings && category != .shelf) {
                                 Text(coordinator.catalog.text(category.titleKey))
                                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                 .lineLimit(1)
@@ -358,6 +371,10 @@ public struct NotchRootView: View {
                 ),
                 onPulse: { coordinator.pulse($0) }
             )
+        case .media:
+            PlayerView(media: coordinator.media, catalog: coordinator.catalog, palette: palette) {
+                coordinator.collapse(force: true)
+            }
         case .today:
             TodayView(activity: coordinator.activity, catalog: coordinator.catalog, palette: palette)
         case .shelf:
@@ -365,7 +382,12 @@ public struct NotchRootView: View {
                 store: coordinator.shelfStore,
                 catalog: coordinator.catalog,
                 palette: palette,
-                onFilesDropped: { coordinator.pulse(.drop) }
+                onFilesDropped: { coordinator.pulse(.drop) },
+                onPlay: coordinator.visibleCategories.contains(.media) ? { url in
+                    coordinator.media.open([url], catalog: coordinator.catalog)
+                    if coordinator.media.hasVideo { coordinator.collapse(force: true) }
+                    else { coordinator.selectCategory(.media) }
+                } : nil
             )
         case .tools:
             ToolsHubView(

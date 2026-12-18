@@ -100,9 +100,12 @@ PLIST
 
 for lang in en fr; do
   usage="$(plutil -extract cal_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
+  automation="$(plutil -extract media_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
   mkdir -p "$RESOURCES/$lang.lproj"
   printf '"NSCalendarsFullAccessUsageDescription" = "%s";\n' "$usage" > "$RESOURCES/$lang.lproj/InfoPlist.strings"
+  printf '"NSAppleEventsUsageDescription" = "%s";\n' "$automation" >> "$RESOURCES/$lang.lproj/InfoPlist.strings"
   if [ "$lang" = fr ]; then
+    plutil -insert NSAppleEventsUsageDescription -string "$automation" "$CONTENTS/Info.plist"
     plutil -insert NSCalendarsFullAccessUsageDescription -string "$usage" "$CONTENTS/Info.plist"
   fi
 done
