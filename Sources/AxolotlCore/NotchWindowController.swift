@@ -80,13 +80,14 @@ public final class NotchWindowController {
             backing: .buffered,
             defer: false
         )
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 3)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = true
         panel.isReleasedWhenClosed = false
         panel.acceptsMouseMovedEvents = true
         panel.ignoresMouseEvents = true
@@ -131,7 +132,9 @@ public final class NotchWindowController {
             panel.ignoresMouseEvents = false
             panel.allowsKeyFocus = true
             if requestKeyFocus {
-                NSApp.activate(ignoringOtherApps: true)
+                if !NSApp.isActive {
+                    NSApp.activate(ignoringOtherApps: true)
+                }
                 panel.makeKeyAndOrderFront(nil)
             } else {
                 panel.orderFrontRegardless()
@@ -170,25 +173,11 @@ public final class NotchWindowController {
     }
 
     private func innerTriggerRect() -> CGRect {
-        let width = max(metrics.closedWidth + 64, 260)
-        let height = max(metrics.closedHeight + 18, 52)
-        return CGRect(
-            x: metrics.screenFrame.midX - width / 2,
-            y: metrics.screenFrame.maxY - height - metrics.topInset,
-            width: width,
-            height: height + metrics.topInset
-        )
+        metrics.hoverTriggerRect()
     }
 
     private func magneticApproachRect() -> CGRect {
-        let width = max(metrics.closedWidth + 160, 360)
-        let height = max(metrics.closedHeight + 48, 84)
-        return CGRect(
-            x: metrics.screenFrame.midX - width / 2,
-            y: metrics.screenFrame.maxY - height - metrics.topInset,
-            width: width,
-            height: height + metrics.topInset
-        )
+        metrics.approachRect()
     }
 
     private func activeNotchScreenRect(extraMargin: CGFloat) -> CGRect {

@@ -80,6 +80,40 @@ public struct NotchScreenMetrics: Equatable, Sendable {
         }
     }
 
+    public func collapsedNotchRect() -> CGRect {
+        let bottomY = screenFrame.maxY - topInset
+        return CGRect(
+            x: (screenFrame.midX - closedWidth / 2).rounded(),
+            y: bottomY - closedHeight,
+            width: closedWidth,
+            height: closedHeight
+        )
+    }
+
+    public func hoverTriggerRect() -> CGRect {
+        let notch = collapsedNotchRect()
+        let toleranceX: CGFloat = hasHardwareNotch ? 6 : 10
+        let toleranceBelow: CGFloat = hasHardwareNotch ? 4 : 8
+        return CGRect(
+            x: notch.minX - toleranceX,
+            y: notch.minY - toleranceBelow,
+            width: notch.width + toleranceX * 2,
+            height: notch.height + toleranceBelow
+        )
+    }
+
+    public func approachRect() -> CGRect {
+        let notch = collapsedNotchRect()
+        let marginX: CGFloat = 18
+        let marginBelow: CGFloat = 8
+        return CGRect(
+            x: notch.minX - marginX,
+            y: notch.minY - marginBelow,
+            width: notch.width + marginX * 2,
+            height: notch.height + marginBelow
+        )
+    }
+
     public func panelFrame(for contentSize: CGSize, haloPadding: CGFloat = 28) -> CGRect {
         let width = min(screenFrame.width - 24, contentSize.width + haloPadding * 2)
         let height = min(screenFrame.height - 40, contentSize.height + haloPadding + topInset)

@@ -244,7 +244,7 @@ public final class AxolotlCoordinator: ObservableObject {
                     }
                 }
                 hoverOpenTask = task
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.055, execute: task)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: task)
             }
         case .outside:
             if expansionState == .peeking {
@@ -360,7 +360,7 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func syncWindowGeometry() {
-        let needsKeyboard = expansionState == .expanded && (activeCategory == .arcade || activeCategory == .tools)
+        let needsKeyboard = expansionState == .expanded && activeCategory == .arcade && activeGameID == "hangman"
         windowController.updateWindowFrame(
             for: currentContentSize,
             state: expansionState,

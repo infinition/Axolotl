@@ -28,6 +28,29 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(metrics.closedWidth, 184)
     }
 
+    func testHoverTriggerHugsTheNotchOnly() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: 0, y: 0, width: 1800, height: 1169),
+            safeAreaTop: 38,
+            auxLeft: CGRect(x: 0, y: 1131, width: 790, height: 38),
+            auxRight: CGRect(x: 1010, y: 1131, width: 790, height: 38)
+        )
+        let notch = metrics.collapsedNotchRect()
+        XCTAssertEqual(notch.midX, 900, accuracy: 1)
+        XCTAssertEqual(notch.maxY, 1169, accuracy: 0.5)
+        XCTAssertEqual(notch.width, 220, accuracy: 0.5)
+        XCTAssertEqual(notch.height, 38, accuracy: 0.5)
+
+        let hover = metrics.hoverTriggerRect()
+        XCTAssertEqual(hover.maxY, 1169, accuracy: 0.5)
+        XCTAssertEqual(hover.width, 232, accuracy: 0.5)
+        XCTAssertEqual(hover.minY, 1127, accuracy: 0.5)
+
+        let approach = metrics.approachRect()
+        XCTAssertTrue(approach.contains(hover))
+        XCTAssertGreaterThanOrEqual(approach.minY, 1123)
+    }
+
     func testPanelFrameIsCenteredAtTopOfScreen() {
         let metrics = NotchScreenMetrics.compute(
             screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
