@@ -5,6 +5,7 @@ let package = Package(
     name: "Axolotl",
     platforms: [.macOS(.v14)],
     products: [
+        .executable(name: "AxolotlSignal", targets: ["AxolotlSignal"]),
         .executable(name: "Axolotl", targets: ["AxolotlApp"]),
         .library(name: "AxolotlKit", targets: ["AxolotlKit"]),
         .library(name: "AxolotlCore", targets: ["AxolotlCore"]),
@@ -27,6 +28,7 @@ let package = Package(
                 .copy("Arcade/Games/Battleship/Fleet.png")
             ]
         ),
+        .executableTarget(name: "AxolotlSignal"),
         .executableTarget(
             name: "AxolotlApp",
             dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules"],

@@ -9,14 +9,23 @@ public final class ShortcutsStore: ObservableObject {
     @Published public var searchText = ""
     @Published public private(set) var statusMessage: String?
 
+    @Published public private(set) var running = false
+    @Published public private(set) var favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites.shortcuts") ?? [])
+    private var runID = UUID()
+
+    public func toggleFavorite(_ name: String) {
+        if !favorites.insert(name).inserted { favorites.remove(name) }
+        UserDefaults.standard.set(Array(favorites), forKey: "favorites.shortcuts")
+    }
+
     private var hasLoadedOnce = false
 
     public init() {}
 
     public var filteredShortcuts: [String] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query.isEmpty { return shortcuts }
-        return shortcuts.filter { $0.localizedCaseInsensitiveContains(query) }
+        let items = shortcuts.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+        return items.filter { favorites.contains($0) } + items.filter { !favorites.contains($0) }
     }
 
     public func loadIfNeeded() {
@@ -38,19 +47,24 @@ public final class ShortcutsStore: ObservableObject {
     }
 
     public func run(_ name: String, catalog: LocalizationCatalog, onComplete: @escaping @MainActor (Bool) -> Void) {
+        guard !running else { return }
+        running = true
+        let token = UUID()
+        runID = token
         statusMessage = catalog.format("shortcuts_running", name)
         Task { @MainActor [weak self] in
             let ok = await Task.detached(priority: .userInitiated) {
                 Self.executeShortcut(named: name)
             }.value
             guard let self else { return }
+            self.running = false
             self.statusMessage = ok
                 ? catalog.format("shortcuts_done", name)
                 : catalog.format("shortcuts_failed", name)
             NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
             onComplete(ok)
             try? await Task.sleep(nanoseconds: 2_200_000_000)
-            self.statusMessage = nil
+            if self.runID == token { self.statusMessage = nil }
         }
     }
 
@@ -60,17 +74,16 @@ public final class ShortcutsStore: ObservableObject {
         process.arguments = ["list"]
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = Pipe()
+        process.standardError = FileHandle.nullDevice
         do {
             try process.run()
-            process.waitUntilExit()
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
             guard let output = String(data: data, encoding: .utf8) else { return [] }
-            return output
+            return Set(output
                 .split(whereSeparator: \.isNewline)
                 .map { String($0).trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-                .sorted()
+                .filter { !$0.isEmpty }).sorted()
         } catch {
             return []
         }
@@ -80,8 +93,8 @@ public final class ShortcutsStore: ObservableObject {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
         process.arguments = ["run", name]
-        process.standardOutput = Pipe()
-        process.standardError = Pipe()
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
         do {
             try process.run()
             process.waitUntilExit()

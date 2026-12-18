@@ -4,6 +4,8 @@ import SwiftUI
 public enum ActiveToolTab: String, CaseIterable, Identifiable {
     case colorPicker
     case shortcuts
+    case terminal
+    case agents
 
     public var id: String { rawValue }
 }
@@ -15,15 +17,20 @@ public struct ToolsHubView: View {
     public let palette: AxolotlPalette
     public let onPulse: (HaloPulseKind) -> Void
 
-    @State private var selectedTab: ActiveToolTab = .colorPicker
+    @Binding var selectedTab: ActiveToolTab
+    @ObservedObject var agents: AgentActivity
 
     public init(
+        selectedTab: Binding<ActiveToolTab>,
+        agents: AgentActivity,
         colorStore: ColorPickerStore,
         shortcutsStore: ShortcutsStore,
         catalog: LocalizationCatalog,
         palette: AxolotlPalette,
         onPulse: @escaping (HaloPulseKind) -> Void
     ) {
+        self._selectedTab = selectedTab
+        self.agents = agents
         self.colorStore = colorStore
         self.shortcutsStore = shortcutsStore
         self.catalog = catalog
@@ -44,7 +51,19 @@ public struct ToolsHubView: View {
                     icon: "bolt.horizontal.fill",
                     tab: .shortcuts
                 )
+                toolPill(title: catalog.text("tools_terminal"), icon: "terminal", tab: .terminal)
+                toolPill(title: catalog.text("tools_agents"), icon: "cpu", tab: .agents)
                 Spacer()
+            }
+
+            switch selectedTab {
+            case .colorPicker: colorPickerBody
+            case .shortcuts: shortcutsBody
+            case .terminal: TerminalFolders(catalog: catalog, palette: palette)
+            case .agents: AgentsView(store: agents, catalog: catalog, palette: palette)
+            }
+
+            HStack {
                 if let notice = colorStore.copiedNotice, selectedTab == .colorPicker {
                     Text("\(catalog.text("color_copied")): \(notice)")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
@@ -58,21 +77,6 @@ public struct ToolsHubView: View {
                 }
             }
 
-            if selectedTab == .colorPicker {
-                colorPickerBody
-            } else {
-                shortcutsBody
-            }
-
-            HStack(spacing: 6) {
-                Image(systemName: "puzzlepiece.extension")
-                    .font(.system(size: 9))
-                    .foregroundStyle(palette.accent)
-                Text(catalog.text("tools_upcoming_desc"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(palette.muted)
-                    .lineLimit(1)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -142,6 +146,22 @@ public struct ToolsHubView: View {
                     .foregroundStyle(palette.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
+                if colorStore.history.count >= 2 {
+                    let first = colorStore.history[0], second = colorStore.history[1]
+                    let ratio = first.contrast(with: second)
+                    HStack {
+                        Text(catalog.text("color_sample"))
+                            .foregroundStyle(first.color)
+                            .padding(12)
+                            .background(second.color, in: RoundedRectangle(cornerRadius: 9))
+                        Text(catalog.format("color_contrast", ratio))
+                            .foregroundStyle(palette.foreground)
+                        Spacer()
+                        Label(catalog.text("color_normal"), systemImage: ratio >= 4.5 ? "checkmark.circle" : "xmark.circle")
+                            .foregroundStyle(ratio >= 4.5 ? palette.secondaryAccent : palette.accent)
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(colorStore.history) { sample in
@@ -230,14 +250,14 @@ public struct ToolsHubView: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 7)], spacing: 7) {
-                        ForEach(shortcutsStore.filteredShortcuts.prefix(24), id: \.self) { name in
+                        ForEach(shortcutsStore.filteredShortcuts, id: \.self) { name in
                             Button {
                                 shortcutsStore.run(name, catalog: catalog) { ok in
                                     onPulse(ok ? .success : .alert)
                                 }
                             } label: {
                                 HStack(spacing: 6) {
-                                    Image(systemName: "play.fill")
+                                    Image(systemName: shortcutsStore.favorites.contains(name) ? "star.fill" : "play.fill")
                                         .font(.system(size: 8))
                                         .foregroundStyle(palette.accent)
                                     Text(name)
@@ -251,6 +271,12 @@ public struct ToolsHubView: View {
                                 .background(palette.elevated, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                             }
                             .buttonStyle(.plain)
+                            .disabled(shortcutsStore.running)
+                            .contextMenu {
+                                Button(catalog.text(shortcutsStore.favorites.contains(name) ? "unfavorite" : "favorite")) {
+                                    shortcutsStore.toggleFavorite(name)
+                                }
+                            }
                         }
                     }
                 }

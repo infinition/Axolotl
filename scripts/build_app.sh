@@ -36,6 +36,7 @@ RESOURCES="$CONTENTS/Resources"
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$RESOURCES"
 cp "$BIN" "$CONTENTS/MacOS/$APP_NAME"
+cp "$PRODUCTS/AxolotlSignal" "$CONTENTS/MacOS/"
 cp -R "$PRODUCTS"/Axolotl_*.bundle "$RESOURCES/"
 
 swift scripts/generate_icon.swift "$ROOT/Assets/axolotl-icon-source.png" "$OUTPUT/axolotl-icon.png"

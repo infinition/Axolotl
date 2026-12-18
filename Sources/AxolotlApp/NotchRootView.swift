@@ -391,6 +391,8 @@ public struct NotchRootView: View {
             )
         case .tools:
             ToolsHubView(
+                selectedTab: $coordinator.toolTab,
+                agents: coordinator.agents,
                 colorStore: coordinator.colorStore,
                 shortcutsStore: coordinator.shortcutsStore,
                 catalog: coordinator.catalog,

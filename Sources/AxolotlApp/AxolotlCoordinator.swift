@@ -27,6 +27,8 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var dropletSag: CGFloat = 0
     @Published public var swipeSkew: CGFloat = 0
 
+    @Published var toolTab = ActiveToolTab.colorPicker
+    let agents = AgentActivity()
     let media = MediaStore()
     let activity = LiveActivityStore()
     private var observations = Set<AnyCancellable>()
@@ -112,7 +114,7 @@ public final class AxolotlCoordinator: ObservableObject {
                 return CGSize(width: min(metrics.screenFrame.width, max(414, metrics.closedWidth + 140)),
                               height: metrics.closedHeight + CGFloat(media.captionCount * 18 + 7))
             }
-            let hasLiveBadge = media.hasTrack || activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
+            let hasLiveBadge = agents.priority != nil || media.hasTrack || activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
             let extraWidth: CGFloat = hasLiveBadge ? 136 : 0
             return CGSize(
                 width: metrics.closedWidth + extraWidth,
@@ -228,7 +230,11 @@ public final class AxolotlCoordinator: ObservableObject {
 
     public func start() {
         activity.start()
-        activity.objectWillChange.merge(with: shelfStore.objectWillChange, media.objectWillChange)
+        agents.onSignal = { [weak self] state in
+            guard let self, self.visibleCategories.contains(.tools) else { return }
+            self.pulse(state == .waiting ? .alert : state == .done ? .success : .hover)
+        }
+        activity.objectWillChange.merge(with: shelfStore.objectWillChange, media.objectWillChange, agents.objectWillChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()

@@ -1,0 +1,32 @@
+import AxolotlModules
+import XCTest
+
+final class ToolsTests: XCTestCase {
+    func testReadsNewestValidQuotaAndIgnoresText() throws {
+        let data = Data("""
+        {"type":"event_msg","timestamp":"2026-03-05T05:10:08.345Z","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":12,"window_minutes":300,"resets_at":1772701600},"secondary":{"used_percent":97.5}}}}
+        {"type":"response_item","timestamp":"2026-03-05T05:10:09.345Z","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":96}}}}
+        {"type":"event_msg","timestamp":"broken","payload":
+        """.utf8)
+        let result = try XCTUnwrap(UsageReport.parse(data))
+        XCTAssertEqual(result.windows.map(\.remaining), [88, 2.5])
+        XCTAssertEqual(result.windows[0].windowMinutes, 300)
+    }
+
+    func testOnlyRecognizedAgentEventsCanProduceResumeCommands() throws {
+        let id = UUID().uuidString
+        let session = try XCTUnwrap(AgentSession(client: "codex", id: id, event: "PermissionRequest"))
+        XCTAssertEqual(session.state, .waiting)
+        XCTAssertEqual(session.resume, "codex resume \(id.lowercased())")
+        XCTAssertNil(AgentSession(client: "codex", id: "invalid", event: "Stop"))
+        XCTAssertNil(AgentSession(client: "unknown", id: id, event: "Stop"))
+    }
+
+    func testColorRangeAndContrast() {
+        let white = SampledColor(red: 1.1, green: 1, blue: 1)
+        let black = SampledColor(red: 0, green: -0.1, blue: 0)
+        XCTAssertEqual(white.hexString, "#FFFFFF")
+        XCTAssertEqual(black.hexString, "#000000")
+        XCTAssertEqual(white.contrast(with: black), 21, accuracy: 0.001)
+    }
+}

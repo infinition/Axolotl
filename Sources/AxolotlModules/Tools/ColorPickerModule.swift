@@ -11,10 +11,22 @@ public struct SampledColor: Codable, Identifiable, Equatable, Sendable {
 
     public init(id: UUID = UUID(), red: Double, green: Double, blue: Double, date: Date = Date()) {
         self.id = id
-        self.red = red
-        self.green = green
-        self.blue = blue
+        self.red = min(1, max(0, red))
+        self.green = min(1, max(0, green))
+        self.blue = min(1, max(0, blue))
         self.date = date
+    }
+
+    private var luminance: Double {
+        func linear(_ value: Double) -> Double {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return linear(red) * 0.2126 + linear(green) * 0.7152 + linear(blue) * 0.0722
+    }
+
+    public func contrast(with other: SampledColor) -> Double {
+        let a = luminance, b = other.luminance
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
     public var color: Color {
