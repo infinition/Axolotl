@@ -101,7 +101,7 @@
   "battleship_miss": "Splash",
   "battleship_ships_left": "%d ships left",
   "battleship_accuracy": "Acc: %d%%",
-  "battleship_setup_hint": "Click a ship to rotate or shuffle, then start.",
+  "battleship_setup_hint": "Select a ship, then an empty tile. Click again to rotate.",
   "battleship_lan_ready": "LAN sync ready",
   "battleship_ship_carrier": "Carrier",
   "battleship_ship_cruiser": "Cruiser",
@@ -175,5 +175,6 @@
   "settings_language": "Language",
   "settings_notch_mode": "Display mode",
   "settings_notch_detected": "Hardware notch detected",
-  "settings_pill_mode": "Floating pill (notchless display)"
+  "settings_pill_mode": "Floating pill (notchless display)",
+  "ship_left": "%d ship"
 }

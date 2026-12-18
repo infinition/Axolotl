@@ -23,7 +23,8 @@ let package = Package(
             name: "AxolotlModules",
             dependencies: ["AxolotlKit", "AxolotlCore"],
             resources: [
-                .copy("Arcade/Games/Tarot/Resources")
+                .copy("Arcade/Games/Tarot/Resources"),
+                .copy("Arcade/Games/Battleship/Fleet.png")
             ]
         ),
         .executableTarget(

@@ -129,6 +129,7 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
     }
 
     public static func canPlace(_ ship: NavalShip, among existing: [NavalShip]) -> Bool {
+        guard isValidCoord(ship.origin), (1...gridSize).contains(ship.length) else { return false }
         let occupied = Set(existing.filter { $0.id != ship.id }.flatMap(\.cells))
         for cell in ship.cells {
             if !isValidCoord(cell) || occupied.contains(cell) {
@@ -136,6 +137,17 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
             }
         }
         return true
+    }
+
+    var isPlayableSave: Bool {
+        for ships in [playerShips, enemyShips] {
+            guard ships.count == Self.fleetSpec.count,
+                  Self.fleetSpec.allSatisfy({ spec in
+                      ships.contains { $0.id == spec.id && $0.length == spec.length && Self.isValidCoord($0.origin) }
+                  }), ships.allSatisfy({ Self.canPlace($0, among: ships) }) else { return false }
+        }
+        guard playerShots.allSatisfy(Self.isValidCoord), enemyShots.allSatisfy(Self.isValidCoord) else { return false }
+        return phase != .playing || (enemyShipsRemaining > 0 && playerShipsRemaining > 0)
     }
 
     public static func generateRandomFleet() -> [NavalShip] {
@@ -430,12 +442,16 @@ public final class BattleshipSession: ObservableObject {
     @Published public private(set) var isAIFiring = false
 
     public private(set) var matchID: UUID
-    private let saveURL = AxolotlStorage.fileURL(named: "battleship-save.json")
+    private let saveURL: URL
 
-    public init() {
-        if let saved = AxolotlStorage.load(BattleshipSaveFile.self, from: saveURL) {
+    public init(saveURL: URL = AxolotlStorage.fileURL(named: "battleship-save.json")) {
+        self.saveURL = saveURL
+        if let saved = AxolotlStorage.load(BattleshipSaveFile.self, from: saveURL), saved.engine.isPlayableSave {
             self.engine = saved.engine
             self.matchID = saved.matchID
+            if engine.phase == .playing && !engine.isPlayerTurn {
+                scheduleReply(soundEnabled: false, onPulse: { _ in })
+            }
         } else {
             self.engine = BattleshipEngine()
             self.matchID = UUID()
@@ -527,19 +543,26 @@ public final class BattleshipSession: ObservableObject {
         if engine.phase == .playerWon {
             onPulse(.success)
             if soundEnabled {
-                Task { @MainActor in
+                Task { @MainActor [weak self, matchID] in
                     try? await Task.sleep(nanoseconds: 360_000_000)
+                    guard self?.matchID == matchID else { return }
                     BattleshipSoundPlayer.shared.play(.victory)
                 }
             }
             return
         }
 
+        scheduleReply(soundEnabled: soundEnabled, onPulse: onPulse)
+    }
+
+    private func scheduleReply(soundEnabled: Bool, onPulse: @escaping (HaloPulseKind) -> Void) {
+        let match = matchID
         isAIFiring = true
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 340_000_000)
-            guard let self, self.engine.phase == .playing, !self.engine.isPlayerTurn else {
-                self?.isAIFiring = false
+            guard let self, self.matchID == match else { return }
+            guard self.engine.phase == .playing, !self.engine.isPlayerTurn else {
+                self.isAIFiring = false
                 return
             }
             if let (_, aiOutcome) = self.engine.fireAIShot() {
@@ -560,8 +583,9 @@ public final class BattleshipSession: ObservableObject {
                 if self.engine.phase == .aiWon {
                     onPulse(.alert)
                     if soundEnabled {
-                        Task { @MainActor in
+                        Task { @MainActor [weak self] in
                             try? await Task.sleep(nanoseconds: 360_000_000)
+                            guard self?.matchID == match else { return }
                             BattleshipSoundPlayer.shared.play(.defeat)
                         }
                     }

@@ -276,7 +276,7 @@ public enum CheckersAI {
             next.apply(move)
             let score = minimax(
                 state: next,
-                depth: max(depth - 1, 0),
+                depth: max(depth - (next.currentTurn == aiColor ? 0 : 1), 0),
                 alpha: Int.min + 1,
                 beta: Int.max - 1,
                 maximizingColor: aiColor
@@ -301,7 +301,7 @@ public enum CheckersAI {
         if let winner = state.winner {
             return winner == maximizingColor ? (100_000 + depth) : (-100_000 - depth)
         }
-        if depth <= 0 {
+        if depth <= 0 && state.forcedJumpFrom == nil {
             return evaluate(state, for: maximizingColor)
         }
 
@@ -378,21 +378,27 @@ private struct CheckersSaveFile: Codable {
 @MainActor
 public final class CheckersSession: ObservableObject {
     @Published public private(set) var engine: CheckersEngine
-    @Published public var mode: CheckersMode
+    @Published public private(set) var mode: CheckersMode
     @Published public var selectedCoord: CheckersCoord?
     @Published public private(set) var isAIThinking = false
     @Published public private(set) var canUndo = false
 
     public private(set) var matchID: UUID
     private var undoHistory: [CheckersEngine] = []
-    private let saveURL = AxolotlStorage.fileURL(named: "checkers-save.json")
+    private let saveURL: URL
+    private var turnTask: Task<Void, Never>?
 
-    public init() {
-        if let saved = AxolotlStorage.load(CheckersSaveFile.self, from: saveURL) {
+    public init(saveURL: URL = AxolotlStorage.fileURL(named: "checkers-save.json")) {
+        self.saveURL = saveURL
+        if let saved = AxolotlStorage.load(CheckersSaveFile.self, from: saveURL),
+           saved.engine.board.count == CheckersEngine.boardSize,
+           saved.engine.board.allSatisfy({ $0.count == CheckersEngine.boardSize }),
+           saved.engine.winner != nil || !saved.engine.legalMoves().isEmpty {
             self.engine = saved.engine
             self.mode = saved.mode
             self.matchID = saved.matchID
             self.selectedCoord = saved.engine.forcedJumpFrom
+            triggerAITurn()
         } else {
             self.engine = CheckersEngine()
             self.mode = .tacticalAI
@@ -411,6 +417,13 @@ public final class CheckersSession: ObservableObject {
 
     public func selectMode(_ newMode: CheckersMode) {
         guard newMode != mode else { return }
+        turnTask?.cancel()
+        isAIThinking = false
+        selectedCoord = engine.forcedJumpFrom
+        if mode == .localTwoPlayer || newMode == .localTwoPlayer {
+            undoHistory.removeAll()
+            canUndo = false
+        }
         mode = newMode
         persist()
         if newMode != .localTwoPlayer && engine.currentTurn == .dark && engine.winner == nil {
@@ -419,6 +432,7 @@ public final class CheckersSession: ObservableObject {
     }
 
     public func newGame() {
+        turnTask?.cancel()
         engine = CheckersEngine()
         matchID = UUID()
         selectedCoord = nil
@@ -483,12 +497,13 @@ public final class CheckersSession: ObservableObject {
         let snapshot = engine
         let depth = mode.searchDepth
 
-        Task { @MainActor [weak self] in
+        turnTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 280_000_000)
+            guard !Task.isCancelled else { return }
             let chosen = await Task.detached(priority: .userInitiated) {
                 CheckersAI.bestMove(in: snapshot, depth: depth)
             }.value
-            guard let self else { return }
+            guard !Task.isCancelled, let self else { return }
             guard let chosen, self.engine == snapshot else {
                 self.isAIThinking = false
                 return

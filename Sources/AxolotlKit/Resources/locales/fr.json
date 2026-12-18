@@ -101,7 +101,7 @@
   "battleship_miss": "Dans l'eau",
   "battleship_ships_left": "%d navires",
   "battleship_accuracy": "Prec. : %d%%",
-  "battleship_setup_hint": "Cliquez un navire pour pivoter ou melangez, puis lancez.",
+  "battleship_setup_hint": "Sélectionnez un navire puis une case libre. Recliquez pour pivoter.",
   "battleship_lan_ready": "Socle LAN pret",
   "battleship_ship_carrier": "Porte-avions",
   "battleship_ship_cruiser": "Croiseur",
@@ -175,5 +175,6 @@
   "settings_language": "Langue",
   "settings_notch_mode": "Mode d'affichage",
   "settings_notch_detected": "Encoche materielle detectee",
-  "settings_pill_mode": "Pilule flottante (ecran sans encoche)"
+  "settings_pill_mode": "Pilule flottante (ecran sans encoche)",
+  "ship_left": "%d navire"
 }

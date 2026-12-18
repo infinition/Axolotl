@@ -58,13 +58,43 @@ public struct BattleshipNotchView: View {
 
             HStack(spacing: 20) {
                 gridColumn(title: catalog.text("battleship_your_fleet"), isEnemy: false)
-                gridColumn(title: catalog.text("battleship_enemy_radar"), isEnemy: true)
+                if session.engine.phase == .setup {
+                    fleetList
+                } else {
+                    gridColumn(title: catalog.text("battleship_enemy_radar"), isEnemy: true)
+                }
             }
             .frame(maxWidth: .infinity)
 
             bottomBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var fleetList: some View {
+        VStack(spacing: 5) {
+            ForEach(session.engine.playerShips) { ship in
+                let selected = session.selectedShipID == ship.id
+                Button {
+                    session.tapPlayerCell(ship.origin)
+                } label: {
+                    HStack {
+                        FleetAtlas.images[ship.id]?.resizable()
+                            .frame(width: CGFloat(ship.length) * 25, height: 26)
+                            .frame(width: 102)
+                        Text(catalog.text("battleship_ship_\(ship.id)"))
+                        Spacer()
+                        Image(systemName: selected ? "rotate.right" : "scope")
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(9)
+                    .foregroundStyle(selected ? sonarCyan : palette.foreground)
+                    .background(selected ? sonarCyan.opacity(0.18) : oceanBg, in: RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(width: boardOuter)
     }
 
     private var headerBar: some View {
@@ -88,7 +118,7 @@ public struct BattleshipNotchView: View {
             Spacer()
 
             if session.engine.phase == .playing {
-                Text(catalog.format("battleship_ships_left", session.engine.enemyShipsRemaining))
+                Text(catalog.plural(count: session.engine.enemyShipsRemaining, oneKey: "ship_left", otherKey: "battleship_ships_left"))
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(sonarCyan)
             }
@@ -137,7 +167,7 @@ public struct BattleshipNotchView: View {
                 switch outcome {
                 case .sunk: (catalog.text("battleship_sunk"), Color(red: 0.42, green: 0.90, blue: 0.58))
                 case .hit: (catalog.text("battleship_hit"), hitCoral)
-                case .miss: (catalog.text("battleship_turn_you"), sonarCyan)
+                case .miss: (catalog.text("battleship_miss"), sonarCyan)
                 }
             } else {
                 (catalog.text("battleship_turn_you"), sonarCyan)
@@ -176,7 +206,7 @@ public struct BattleshipNotchView: View {
                     enemyShotChip
                 }
             }
-            .frame(width: boardOuter)
+            .frame(width: boardOuter, height: 18)
 
             ZStack(alignment: .topLeading) {
                 VStack(spacing: cellGap) {
@@ -310,6 +340,7 @@ public struct BattleshipNotchView: View {
             .frame(width: cellSize, height: cellSize)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(coord.notation)
         .onHover { hovering in
             guard isEnemy else { return }
             if hovering && canFireAtEnemy && !session.engine.playerShots.contains(coord) {
@@ -354,7 +385,6 @@ public struct BattleshipNotchView: View {
             ships: ships,
             hits: hits,
             boardSize: boardInner,
-            isEnemyReveal: isEnemy,
             selectedShipID: selectedID
         )
     }
@@ -387,7 +417,7 @@ public struct BattleshipNotchView: View {
                 Text(catalog.text("battleship_setup_hint"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(palette.muted)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Spacer()
                 Button {
                     session.rotateSelectedShip()
@@ -432,8 +462,8 @@ public struct BattleshipNotchView: View {
                     let hits = session.engine.playerHitsOnEnemy
                     ForEach(session.engine.enemyShips) { ship in
                         let sunk = ship.isSunk(hits: hits)
-                        BattleshipShipGlyph(shipID: ship.id, length: ship.length, sunk: sunk)
-                            .frame(width: 10 + CGFloat(ship.length) * 4, height: 9)
+                        FleetAtlas.images[ship.id]?.resizable().saturation(sunk ? 0 : 1)
+                            .frame(width: 10 + CGFloat(ship.length) * 8, height: 10)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 4)
                             .background(palette.elevated, in: Capsule())
@@ -442,251 +472,58 @@ public struct BattleshipNotchView: View {
                     }
                 }
                 Spacer()
-                HStack(spacing: 5) {
-                    Image(systemName: "wifi")
-                        .font(.system(size: 9))
+                if let target = hoveredEnemyCoord ?? session.engine.lastShotCoord {
+                    Label(target.notation, systemImage: "scope")
                         .foregroundStyle(sonarCyan)
-                    Text(catalog.text("battleship_lan_ready"))
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(palette.muted)
+                        .font(.system(.caption, design: .monospaced))
                 }
             }
         }
     }
 }
 
-private struct HullFrame {
-    let ship: NavalShip
-    let start: CGFloat
-    let length: CGFloat
-    let mid: CGFloat
-    let half: CGFloat
-    let horizontal: Bool
-
-    var bow: CGFloat { min(11, length * 0.28) }
-
-    func point(t: CGFloat, s: CGFloat) -> CGPoint {
-        if horizontal {
-            return CGPoint(x: start + t, y: mid + s)
+enum FleetAtlas {
+    static let images: [String: Image] = {
+        guard let url = Bundle.module.url(forResource: "Fleet", withExtension: "png"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let atlas = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [:] }
+        let frames: [String: CGRect] = [
+            "carrier": CGRect(x: 0, y: 0, width: 1254, height: 333),
+            "cruiser": CGRect(x: 16, y: 335, width: 1225, height: 249),
+            "destroyer": CGRect(x: 125, y: 600, width: 1024, height: 224),
+            "submarine": CGRect(x: 140, y: 837, width: 945, height: 194),
+            "patrol": CGRect(x: 385, y: 1040, width: 480, height: 195)
+        ]
+        return frames.compactMapValues { rect in
+            atlas.cropping(to: rect).map { Image(decorative: $0, scale: 1) }
         }
-        return CGPoint(x: mid + s, y: start + t)
-    }
-
-    func rect(t0: CGFloat, t1: CGFloat, s0: CGFloat, s1: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: point(t: t0, s: s0))
-        path.addLine(to: point(t: t1, s: s0))
-        path.addLine(to: point(t: t1, s: s1))
-        path.addLine(to: point(t: t0, s: s1))
-        path.closeSubpath()
-        return path
-    }
-
-    func circle(t: CGFloat, s: CGFloat, radius: CGFloat) -> Path {
-        let center = point(t: t, s: s)
-        return Path(ellipseIn: CGRect(
-            x: center.x - radius,
-            y: center.y - radius,
-            width: radius * 2,
-            height: radius * 2
-        ))
-    }
+    }()
 }
 
 private struct BattleshipShipCanvas: View {
     let ships: [NavalShip]
     let hits: Set<GridCoord>
     let boardSize: CGFloat
-    let isEnemyReveal: Bool
     let selectedShipID: String?
 
-    private var pitch: CGFloat { (boardSize + 1) / CGFloat(BattleshipEngine.gridSize) }
-
     var body: some View {
-        Canvas { context, _ in
-            for ship in ships {
+        let pitch = (boardSize + 1) / CGFloat(BattleshipEngine.gridSize)
+        ZStack(alignment: .topLeading) {
+            ForEach(ships) { ship in
+                let horizontal = ship.orientation == .horizontal
+                let length = pitch * CGFloat(ship.length)
                 let sunk = ship.isSunk(hits: hits)
-                let selected = ship.id == selectedShipID
-                let frame = hullFrame(for: ship)
-                let path = hullPath(frame)
-
-                let fillColors: [Color]
-                if sunk {
-                    fillColors = [
-                        Color(red: 0.44, green: 0.19, blue: 0.21),
-                        Color(red: 0.22, green: 0.10, blue: 0.12)
-                    ]
-                } else if selected {
-                    fillColors = [
-                        Color(red: 0.44, green: 0.80, blue: 0.99),
-                        Color(red: 0.20, green: 0.48, blue: 0.68)
-                    ]
-                } else if ship.id == "submarine" {
-                    fillColors = [
-                        Color(red: 0.28, green: 0.35, blue: 0.42),
-                        Color(red: 0.13, green: 0.19, blue: 0.25)
-                    ]
-                } else if isEnemyReveal {
-                    fillColors = [
-                        Color(red: 0.42, green: 0.30, blue: 0.32),
-                        Color(red: 0.22, green: 0.14, blue: 0.16)
-                    ]
-                } else {
-                    fillColors = [
-                        Color(red: 0.36, green: 0.54, blue: 0.70),
-                        Color(red: 0.20, green: 0.34, blue: 0.50)
-                    ]
-                }
-
-                if selected {
-                    context.stroke(
-                        path,
-                        with: .color(BattleshipColors.sonarCyan.opacity(0.35)),
-                        style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)
-                    )
-                }
-                context.fill(
-                    path,
-                    with: .linearGradient(
-                        Gradient(colors: fillColors),
-                        startPoint: .zero,
-                        endPoint: CGPoint(x: boardSize, y: boardSize)
-                    )
-                )
-                let strokeColor: Color = selected
-                    ? Color(red: 0.62, green: 0.92, blue: 1.0)
-                    : (sunk ? BattleshipColors.sunkRed.opacity(0.65) : BattleshipColors.hullDetail.opacity(0.55))
-                context.stroke(path, with: .color(strokeColor), lineWidth: selected ? 1.5 : 0.9)
-
-                drawDetails(in: &context, frame: frame, sunk: sunk)
+                FleetAtlas.images[ship.id]?
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: length - 3, height: ship.id == "submarine" ? 16 : 24)
+                    .rotationEffect(.degrees(horizontal ? 0 : 90))
+                    .saturation(sunk ? 0 : 1.15)
+                    .brightness(sunk ? -0.15 : 0.12)
+                    .shadow(color: selectedShipID == ship.id ? BattleshipColors.sonarCyan : .black, radius: 2, y: 1)
+                    .position(x: CGFloat(ship.origin.col) * pitch + (horizontal ? length : pitch) / 2 - 0.5,
+                              y: CGFloat(ship.origin.row) * pitch + (horizontal ? pitch : length) / 2 - 0.5)
             }
-        }
-    }
-
-    private func hullFrame(for ship: NavalShip) -> HullFrame {
-        let span = pitch - 1
-        let thickness: CGFloat = ship.id == "submarine" ? pitch - 10 : pitch - 11
-        let endInset: CGFloat = ship.id == "submarine" ? 2.0 : 2.5
-        let x0 = CGFloat(ship.origin.col) * pitch
-        let y0 = CGFloat(ship.origin.row) * pitch
-        switch ship.orientation {
-        case .horizontal:
-            let start = x0 + endInset
-            let end = x0 + CGFloat(ship.length) * pitch - 1 - endInset
-            return HullFrame(
-                ship: ship,
-                start: start,
-                length: end - start,
-                mid: y0 + span / 2,
-                half: thickness / 2,
-                horizontal: true
-            )
-        case .vertical:
-            let start = y0 + endInset
-            let end = y0 + CGFloat(ship.length) * pitch - 1 - endInset
-            return HullFrame(
-                ship: ship,
-                start: start,
-                length: end - start,
-                mid: x0 + span / 2,
-                half: thickness / 2,
-                horizontal: false
-            )
-        }
-    }
-
-    private func hullPath(_ frame: HullFrame) -> Path {
-        var path = Path()
-        let length = frame.length
-        let half = frame.half
-        if frame.ship.id == "submarine" {
-            let cap = min(half, length * 0.32)
-            path.move(to: frame.point(t: cap, s: -half))
-            path.addLine(to: frame.point(t: length - cap, s: -half))
-            path.addQuadCurve(to: frame.point(t: length, s: 0), control: frame.point(t: length, s: -half))
-            path.addQuadCurve(to: frame.point(t: length - cap, s: half), control: frame.point(t: length, s: half))
-            path.addLine(to: frame.point(t: cap, s: half))
-            path.addQuadCurve(to: frame.point(t: 0, s: 0), control: frame.point(t: 0, s: half))
-            path.addQuadCurve(to: frame.point(t: cap, s: -half), control: frame.point(t: 0, s: -half))
-            path.closeSubpath()
-            return path
-        }
-        let sternRadius = min(half * 0.8, 4.5)
-        let bow = frame.bow
-        path.move(to: frame.point(t: 0, s: -half + sternRadius))
-        path.addQuadCurve(to: frame.point(t: sternRadius, s: -half), control: frame.point(t: 0, s: -half))
-        path.addLine(to: frame.point(t: length - bow, s: -half))
-        path.addCurve(
-            to: frame.point(t: length, s: 0),
-            control1: frame.point(t: length - bow * 0.35, s: -half),
-            control2: frame.point(t: length, s: -half * 0.65)
-        )
-        path.addCurve(
-            to: frame.point(t: length - bow, s: half),
-            control1: frame.point(t: length, s: half * 0.65),
-            control2: frame.point(t: length - bow * 0.35, s: half)
-        )
-        path.addLine(to: frame.point(t: sternRadius, s: half))
-        path.addQuadCurve(to: frame.point(t: 0, s: half - sternRadius), control: frame.point(t: 0, s: half))
-        path.addLine(to: frame.point(t: 0, s: -half + sternRadius))
-        path.closeSubpath()
-        return path
-    }
-
-    private func drawDetails(in context: inout GraphicsContext, frame: HullFrame, sunk: Bool) {
-        let detail = BattleshipColors.hullDetail
-        let baseOpacity: Double = sunk ? 0.20 : 0.62
-        let length = frame.length
-        let half = frame.half
-        let shipID = frame.ship.id
-
-        switch shipID {
-        case "carrier":
-            let deck = frame.rect(t0: 5, t1: length - frame.bow - 3, s0: -half + 4, s1: half - 4)
-            context.fill(deck, with: .color(detail.opacity(baseOpacity * 0.45)))
-            context.stroke(deck, with: .color(detail.opacity(baseOpacity * 0.75)), lineWidth: 0.7)
-            var centerLine = Path()
-            centerLine.move(to: frame.point(t: 8, s: 0))
-            centerLine.addLine(to: frame.point(t: length - frame.bow - 6, s: 0))
-            context.stroke(
-                centerLine,
-                with: .color(detail.opacity(baseOpacity)),
-                style: StrokeStyle(lineWidth: 1, dash: [3.2, 2.4])
-            )
-            let islandT = length * 0.30
-            let island = frame.rect(t0: islandT - 4, t1: islandT + 3, s0: -half + 1.5, s1: -half + 6.5)
-            context.fill(island, with: .color(detail.opacity(baseOpacity * 0.95)))
-        case "cruiser":
-            context.fill(frame.circle(t: 8.5, s: 0, radius: 2.5), with: .color(detail.opacity(baseOpacity * 0.95)))
-            context.fill(frame.circle(t: length - 10, s: 0, radius: 2.5), with: .color(detail.opacity(baseOpacity * 0.95)))
-            let bridge = frame.rect(t0: length * 0.5 - 4, t1: length * 0.5 + 4, s0: -4.5, s1: 4.5)
-            context.fill(bridge, with: .color(detail.opacity(baseOpacity * 0.5)))
-        case "destroyer":
-            context.fill(frame.circle(t: 8, s: 0, radius: 2.3), with: .color(detail.opacity(baseOpacity * 0.95)))
-            let bridge = frame.rect(t0: length * 0.56 - 4, t1: length * 0.56 + 3.5, s0: -4.5, s1: 4.5)
-            context.fill(bridge, with: .color(detail.opacity(baseOpacity * 0.5)))
-            context.fill(frame.circle(t: length - 9, s: 0, radius: 1.8), with: .color(detail.opacity(baseOpacity * 0.7)))
-        case "submarine":
-            var spine = Path()
-            spine.move(to: frame.point(t: 7, s: 0))
-            spine.addLine(to: frame.point(t: length - 7, s: 0))
-            context.stroke(
-                spine,
-                with: .color(detail.opacity(baseOpacity * 0.45)),
-                style: StrokeStyle(lineWidth: 0.8, dash: [2.5, 2.5])
-            )
-            var planes = Path()
-            planes.move(to: frame.point(t: length * 0.24, s: -half + 2))
-            planes.addLine(to: frame.point(t: length * 0.24, s: half - 2))
-            context.stroke(planes, with: .color(detail.opacity(baseOpacity * 0.55)), lineWidth: 1.2)
-            let tower = frame.rect(t0: length * 0.5 - 5.5, t1: length * 0.5 + 5.5, s0: -5.2, s1: 5.2)
-            context.fill(tower, with: .color(Color(red: 0.09, green: 0.16, blue: 0.24).opacity(0.92)))
-            context.stroke(tower, with: .color(detail.opacity(baseOpacity * 0.85)), lineWidth: 0.8)
-            context.fill(frame.circle(t: length * 0.5 + 1.2, s: 0, radius: 1.9), with: .color(detail.opacity(baseOpacity * 0.9)))
-        default:
-            let wheelhouse = frame.rect(t0: length * 0.5 - 4, t1: length * 0.5 + 4, s0: -4, s1: 4)
-            context.fill(wheelhouse, with: .color(detail.opacity(baseOpacity * 0.6)))
-            context.fill(frame.circle(t: length - 7, s: 0, radius: 1.6), with: .color(detail.opacity(baseOpacity * 0.8)))
         }
     }
 }
@@ -768,54 +605,6 @@ private struct EnemyShotPulseRing: View {
         .onAppear {
             withAnimation(.easeOut(duration: 0.85).repeatCount(2, autoreverses: false)) {
                 animate = true
-            }
-        }
-    }
-}
-
-private struct BattleshipShipGlyph: View {
-    let shipID: String
-    let length: Int
-    let sunk: Bool
-
-    var body: some View {
-        Canvas { context, size in
-            let thickness = size.height
-            let cornerRadius: CGFloat = shipID == "submarine" ? thickness / 2 : thickness * 0.35
-            let hull = Path(
-                roundedRect: CGRect(origin: .zero, size: size),
-                cornerRadius: cornerRadius
-            )
-            let fill = sunk
-                ? BattleshipColors.sunkRed.opacity(0.75)
-                : BattleshipColors.sonarCyan
-            context.fill(hull, with: .color(fill))
-            if !sunk {
-                if shipID == "submarine" {
-                    let tower = Path(ellipseIn: CGRect(
-                        x: size.width * 0.5 - 1.6,
-                        y: size.height * 0.5 - 1.6,
-                        width: 3.2,
-                        height: 3.2
-                    ))
-                    context.fill(tower, with: .color(Color(red: 0.09, green: 0.16, blue: 0.24)))
-                } else {
-                    let bridge = Path(roundedRect: CGRect(
-                        x: size.width * 0.42,
-                        y: 1.2,
-                        width: max(3, size.width * 0.18),
-                        height: max(2, size.height - 2.4)
-                    ), cornerRadius: 1)
-                    context.fill(bridge, with: .color(Color.white.opacity(0.55)))
-                }
-            }
-        }
-        .overlay {
-            if sunk {
-                Rectangle()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(height: 1)
-                    .rotationEffect(.degrees(-16))
             }
         }
     }
