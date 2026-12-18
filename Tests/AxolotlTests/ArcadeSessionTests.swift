@@ -47,4 +47,36 @@ final class ArcadeSessionTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertEqual(board.engine.moveCount, 1)
     }
+
+    func testSpellingAndHints() {
+        for bank in [HangmanEngine.frenchWords, HangmanEngine.englishWords] {
+            XCTAssertGreaterThanOrEqual(Set(bank.map(\.word)).count, 60)
+            for entry in bank {
+                var game = HangmanEngine(entry: entry)
+                for _ in 0..<entry.word.count {
+                    if let hint = game.hint { game.guess(hint) }
+                }
+                XCTAssertEqual(game.status, .won)
+                XCTAssertEqual(String(game.maskedLetters.compactMap { $0 }), entry.word)
+                XCTAssertNil(game.hint)
+            }
+        }
+    }
+
+    @MainActor func testChangingNextSpreadPreservesCurrentCards() async {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let session = TarotSession(language: .fr, saveURL: url)
+        session.selectMode(.five)
+        session.updateQuestion("  ?  ")
+        session.draw()
+        session.reveal(2)
+        session.selectMode(.single)
+        session.syncLanguage(.en)
+        XCTAssertEqual(session.spreadMode, .five)
+        XCTAssertEqual(Set(session.cards.map(\.imageID)).count, 5)
+        XCTAssertEqual(session.revealedCardIDs, [session.cards[2].id])
+        XCTAssertEqual(session.history.count, 1)
+        XCTAssertEqual(session.currentQuestion, "?")
+    }
 }

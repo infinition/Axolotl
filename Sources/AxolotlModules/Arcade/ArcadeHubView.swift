@@ -19,14 +19,14 @@ public enum ArcadeCatalog {
             displayMode: .inlineNotch,
             supportsNetwork: false,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 564, height: 300)
+            preferredExpandedSize: CGSize(width: 564, height: 324)
         ),
         MiniGameDescriptor(
             id: "checkers",
             titleKey: "game_checkers_title",
             subtitleKey: "game_checkers_subtitle",
             displayMode: .inlineNotch,
-            supportsNetwork: true,
+            supportsNetwork: false,
             isPlayable: true,
             preferredExpandedSize: CGSize(width: 564, height: 424)
         ),
@@ -35,9 +35,9 @@ public enum ArcadeCatalog {
             titleKey: "game_battleship_title",
             subtitleKey: "game_battleship_subtitle",
             displayMode: .inlineNotch,
-            supportsNetwork: true,
+            supportsNetwork: false,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 564, height: 398)
+            preferredExpandedSize: CGSize(width: 564, height: 416)
         )
     ]
 }

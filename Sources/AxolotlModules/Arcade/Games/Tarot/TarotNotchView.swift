@@ -10,6 +10,8 @@ public struct TarotNotchView: View {
     public let onBackToLibrary: () -> Void
     public let onPulse: (HaloPulseKind) -> Void
 
+    @State private var shuffleTask: Task<Void, Never>?
+    @State private var showingSpread = false
     @State private var isShuffling = false
     @State private var selectedTopic = "general"
     @FocusState private var questionFocused: Bool
@@ -82,7 +84,13 @@ public struct TarotNotchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .disabled(isShuffling)
+        .onDisappear {
+            shuffleTask?.cancel()
+            isShuffling = false
+        }
         .onAppear {
+            showingSpread = DesktopStageController.shared.isVisible(id: TarotSession.stageID)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
                 questionFocused = true
             }
@@ -168,18 +176,19 @@ public struct TarotNotchView: View {
                     Button {
                         if DesktopStageController.shared.isVisible(id: TarotSession.stageID) {
                             DesktopStageController.shared.hide(id: TarotSession.stageID)
+                            showingSpread = false
                         } else {
-                            session.showDesktopSpread(catalog: catalog)
+                            showSpread()
                         }
                     } label: {
-                        Image(systemName: DesktopStageController.shared.isVisible(id: TarotSession.stageID) ? "eye.slash" : "eye")
+                        Image(systemName: showingSpread ? "eye.slash" : "eye")
                             .font(.system(size: 10))
                             .foregroundStyle(palette.muted)
                             .frame(width: 24, height: 24)
                             .background(palette.elevated, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .help(catalog.text("tarot_hide_cards"))
+                    .help(catalog.text(showingSpread ? "tarot_hide_cards" : "tarot_show"))
                 }
 
                 Button(action: draw) {
@@ -204,7 +213,11 @@ public struct TarotNotchView: View {
         HStack(spacing: 8) {
             ForEach(Array(session.cards.enumerated()), id: \.element.id) { index, card in
                 Button {
-                    session.selectCard(index)
+                    if session.revealedCardIDs.contains(card.id) {
+                        session.selectCard(index)
+                    } else {
+                        session.reveal(index)
+                    }
                 } label: {
                     TarotFlippingCardView(
                         imageID: card.imageID,
@@ -220,7 +233,7 @@ public struct TarotNotchView: View {
                 .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
-            Text(catalog.text(session.mode.key))
+            Text(catalog.text(session.spreadMode.key))
                 .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                 .foregroundStyle(palette.muted)
         }
@@ -257,11 +270,14 @@ public struct TarotNotchView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    Text(interpretation(for: card))
-                        .font(.system(size: 10.5, design: .serif))
-                        .foregroundStyle(palette.foreground.opacity(0.82))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    ScrollView {
+                        Text(interpretation(for: card))
+                            .font(.system(size: 11, design: .serif))
+                            .foregroundStyle(palette.foreground.opacity(0.9))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .id(card.id.uuidString + selectedTopic)
+                    .frame(minHeight: 34)
                 }
             } else if selectedCard != nil {
                 Text(catalog.text("tarot_turn_card_hint"))
@@ -329,7 +345,7 @@ public struct TarotNotchView: View {
                         ForEach(session.history) { record in
                             Button {
                                 session.restore(record)
-                                session.showDesktopSpread(catalog: catalog)
+                                showSpread()
                                 onPulse(.success)
                             } label: {
                                 VStack(alignment: .leading, spacing: 3) {
@@ -347,7 +363,7 @@ public struct TarotNotchView: View {
                                         .font(.system(size: 11, design: .serif))
                                         .foregroundStyle(palette.foreground)
                                         .lineLimit(1)
-                                    Text(record.cards.map(\.meaning.name).joined(separator: " · "))
+                                    Text(record.cards.map { session.cardMeanings[$0.imageID]?.name ?? $0.meaning.name }.joined(separator: " · "))
                                         .font(.system(size: 9, design: .serif))
                                         .foregroundStyle(palette.muted)
                                         .lineLimit(1)
@@ -365,14 +381,21 @@ public struct TarotNotchView: View {
         }
     }
 
+    private func showSpread() {
+        session.showDesktopSpread(catalog: catalog)
+        showingSpread = true
+    }
+
     private func draw() {
-        guard !isShuffling else { return }
+        guard !isShuffling, !session.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         isShuffling = true
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.15) {
+        shuffleTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(850))
+            guard !Task.isCancelled else { return }
             session.draw()
             isShuffling = false
-            session.showDesktopSpread(catalog: catalog)
+            showSpread()
             onPulse(.success)
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }

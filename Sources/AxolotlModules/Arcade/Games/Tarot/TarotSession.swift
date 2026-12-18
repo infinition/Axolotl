@@ -30,19 +30,20 @@ public final class TarotSession: ObservableObject {
     @Published public private(set) var cardMeanings: [String: TarotCardMeaning]
 
     private var language: AppLanguage
-    private let saveURL = AxolotlStorage.fileURL(named: "tarot-history.json")
+    private let saveURL: URL
     private let legacyURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/TarotDesk/tarot-data.json")
 
-    public init(language: AppLanguage) {
+    public init(language: AppLanguage, saveURL: URL? = nil) {
+        self.saveURL = saveURL ?? AxolotlStorage.fileURL(named: "tarot-history.json")
         self.language = language
         self.cardMeanings = TarotCardCatalogLoader.load(language)
 
-        if let saved = AxolotlStorage.load(TarotSavePayload.self, from: saveURL) {
+        if let saved = AxolotlStorage.load(TarotSavePayload.self, from: self.saveURL) {
             self.mode = saved.mode
             self.question = saved.question
             self.history = saved.history
-        } else if let legacy = AxolotlStorage.load(LegacyTarotSavePayload.self, from: legacyURL) {
+        } else if saveURL == nil, let legacy = AxolotlStorage.load(LegacyTarotSavePayload.self, from: legacyURL) {
             self.mode = legacy.mode ?? .three
             self.question = legacy.question ?? ""
             self.history = legacy.history ?? []
@@ -68,6 +69,10 @@ public final class TarotSession: ObservableObject {
         }
     }
 
+    public var spreadMode: TarotReadingMode {
+        TarotReadingMode.allCases.first { $0.count == cards.count } ?? mode
+    }
+
     public func selectMode(_ mode: TarotReadingMode) {
         self.mode = mode
         persist()
@@ -80,7 +85,7 @@ public final class TarotSession: ObservableObject {
 
     public func draw() {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, cardMeanings.count >= mode.count else { return }
         let keys = Array(cardMeanings.keys).shuffled().prefix(mode.count)
         cards = zip(keys, mode.positions).compactMap { key, position in
             guard let meaning = cardMeanings[key] else { return nil }
@@ -145,7 +150,7 @@ public final class TarotSession: ObservableObject {
 
     public func showDesktopSpread(catalog: LocalizationCatalog) {
         guard !cards.isEmpty else { return }
-        let size: CGSize = switch mode {
+        let size: CGSize = switch spreadMode {
         case .single: CGSize(width: 190, height: 300)
         case .three: CGSize(width: 650, height: 300)
         case .five: CGSize(width: 680, height: 600)

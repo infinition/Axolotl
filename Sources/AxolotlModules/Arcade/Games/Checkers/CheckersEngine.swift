@@ -25,6 +25,11 @@ public struct CheckersCoord: Codable, Hashable, Sendable {
     public let row: Int
     public let col: Int
 
+    public var notation: String {
+        guard (0..<8).contains(col), (0..<8).contains(row) else { return "" }
+        return "\(Array("ABCDEFGH")[col])\(8 - row)"
+    }
+
     public init(row: Int, col: Int) {
         self.row = row
         self.col = col

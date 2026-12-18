@@ -7,7 +7,7 @@ public struct TarotDesktopSpreadView: View {
     public let catalog: LocalizationCatalog
 
     private var cardSize: CGSize {
-        switch session.mode {
+        switch session.spreadMode {
         case .single: CGSize(width: 130, height: 228)
         case .three: CGSize(width: 126, height: 221)
         case .five: CGSize(width: 112, height: 196)
@@ -16,8 +16,8 @@ public struct TarotDesktopSpreadView: View {
 
     public var body: some View {
         GeometryReader { geometry in
-            let cards = Array(session.cards.prefix(session.mode.count))
-            let scale = session.mode == .five ? min(1, geometry.size.height * 0.31 / cardSize.height) : 1
+            let cards = Array(session.cards.prefix(session.spreadMode.count))
+            let scale = session.spreadMode == .five ? min(1, geometry.size.height * 0.31 / cardSize.height) : 1
             let displayedCardSize = CGSize(width: cardSize.width * scale, height: cardSize.height * scale)
 
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, readingCard in

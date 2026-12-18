@@ -11,10 +11,9 @@ public struct HangmanNotchView: View {
 
     @FocusState private var boardFocused: Bool
 
-    private let alphabetRows: [[Character]] = [
-        Array("ABCDEFGHIJKLM"),
-        Array("NOPQRSTUVWXYZ")
-    ]
+    private var alphabetRows: [[Character]] {
+        (catalog.language == .fr ? ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN"] : ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]).map(Array.init)
+    }
 
     public init(
         session: HangmanSession,
@@ -46,7 +45,7 @@ public struct HangmanNotchView: View {
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(palette.secondaryAccent)
                         Spacer()
-                        Text(catalog.format("hangman_attempts_left", session.engine.attemptsRemaining))
+                        Text(catalog.plural(count: session.engine.attemptsRemaining, oneKey: "hangman_one", otherKey: "hangman_attempts_left"))
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(session.engine.attemptsRemaining <= 2 ? Color(red: 0.98, green: 0.44, blue: 0.42) : palette.muted)
                     }
@@ -66,17 +65,30 @@ public struct HangmanNotchView: View {
                     }
 
                     if session.engine.status == .won {
-                        Text(catalog.format("hangman_won", session.engine.targetWord))
+                        Text(catalog.format("hangman_won", session.engine.spelling))
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Color(red: 0.42, green: 0.90, blue: 0.58))
                     } else if session.engine.status == .lost {
-                        Text(catalog.format("hangman_lost", session.engine.targetWord))
+                        Text(catalog.format("hangman_lost", session.engine.spelling))
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Color(red: 0.98, green: 0.44, blue: 0.42))
                     } else {
-                        Text(catalog.text("hangman_hint_type"))
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(palette.muted)
+                        HStack {
+                            Text(catalog.text("hangman_hint_type")).foregroundStyle(palette.muted)
+                            Spacer()
+                            Button {
+                                guard let hint = session.engine.hint else { return }
+                                session.usedHint = true
+                                handleGuess(hint)
+                            } label: {
+                                Label(catalog.text("hangman_clue"), systemImage: "lightbulb.fill")
+                                    .foregroundStyle(palette.accent)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(session.usedHint)
+                            .help(catalog.text("hangman_clue_help"))
+                        }
+                        .font(.system(size: 10, weight: .medium))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,7 +98,7 @@ public struct HangmanNotchView: View {
                 ForEach(alphabetRows, id: \.self) { row in
                     HStack(spacing: 4) {
                         ForEach(row, id: \.self) { letter in
-                            letterButton(letter)
+                            letterButton(letter).frame(width: 44)
                         }
                     }
                 }
@@ -97,7 +109,7 @@ public struct HangmanNotchView: View {
         .focusable()
         .focused($boardFocused)
         .onKeyPress(characters: .letters) { press in
-            if let char = press.characters.first {
+            if press.modifiers.intersection([.command, .control, .option]).isEmpty, let char = press.characters.first {
                 handleGuess(char)
                 return .handled
             }
@@ -152,7 +164,7 @@ public struct HangmanNotchView: View {
 
     private func letterColor(_ letter: Character?) -> Color {
         guard let letter else { return .clear }
-        if session.engine.status == .lost && !session.engine.guessedLetters.contains(letter) {
+        if session.engine.status == .lost && !session.engine.guessedLetters.contains(HangmanEngine.normalize(String(letter)).first ?? letter) {
             return Color(red: 0.98, green: 0.44, blue: 0.42)
         }
         return palette.foreground
@@ -168,7 +180,7 @@ public struct HangmanNotchView: View {
                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                 .foregroundStyle(used ? (hit ? .black : palette.muted.opacity(0.45)) : palette.foreground)
                 .frame(maxWidth: .infinity)
-                .frame(height: 24)
+                .frame(height: 25)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(hit ? Color(red: 0.42, green: 0.90, blue: 0.58) : (used ? palette.elevated.opacity(0.35) : palette.elevated))
@@ -180,6 +192,7 @@ public struct HangmanNotchView: View {
 
     private func handleGuess(_ letter: Character) {
         guard session.engine.status == .playing else { return }
+        guard let key = HangmanEngine.normalize(String(letter)).first, !session.engine.guessedLetters.contains(key) else { return }
         let beforeMistakes = session.engine.mistakes
         let status = session.submit(letter)
         if status == .won {

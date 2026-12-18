@@ -8,6 +8,7 @@ public struct CheckersNotchView: View {
     public let onBackToLibrary: () -> Void
     public let onPulse: (HaloPulseKind) -> Void
 
+    @State private var hint: CheckersMove?
     private let lightSquare = Color(red: 0.87, green: 0.78, blue: 0.65)
     private let darkSquare = Color(red: 0.34, green: 0.22, blue: 0.15)
     private let gold = Color(red: 0.92, green: 0.72, blue: 0.34)
@@ -37,6 +38,7 @@ public struct CheckersNotchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: session.engine) { hint = nil }
     }
 
     private var headerBar: some View {
@@ -124,7 +126,9 @@ public struct CheckersNotchView: View {
     private var boardGrid: some View {
         let tileSize: CGFloat = 39
         let validDests = session.validDestinationsForSelection
-        let movableSources = Set(session.engine.legalMoves().map(\.from))
+        let moves = session.engine.legalMoves()
+        let mandatory = moves.contains(where: \.isCapture)
+        let movableSources = Set(moves.map(\.from))
 
         return VStack(spacing: 0) {
             ForEach(0..<CheckersEngine.boardSize, id: \.self) { row in
@@ -152,7 +156,9 @@ public struct CheckersNotchView: View {
                                         .fill(gold.opacity(0.24))
                                 }
 
-                                if isSelected {
+                                if hint?.to == coord || hint?.from == coord {
+                                    Circle().strokeBorder(palette.secondaryAccent, lineWidth: 3)
+                                } else if isSelected {
                                     Rectangle()
                                         .stroke(gold, lineWidth: 2.2)
                                 }
@@ -165,7 +171,7 @@ public struct CheckersNotchView: View {
                                 }
 
                                 if let piece {
-                                    pieceView(piece, highlight: isSelected || (isMovable && session.engine.hasMandatoryCapture))
+                                    pieceView(piece, highlight: isSelected || (isMovable && mandatory))
                                 }
                             }
                             .frame(width: tileSize, height: tileSize)
@@ -207,6 +213,8 @@ public struct CheckersNotchView: View {
                 )
                 .shadow(color: .black.opacity(0.5), radius: 2, y: 2)
 
+            Circle().stroke(isLight ? .brown.opacity(0.55) : gold.opacity(0.5), lineWidth: 1)
+                .frame(width: 20, height: 20)
             if piece.isKing {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 11, weight: .bold))
@@ -253,18 +261,35 @@ public struct CheckersNotchView: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 5) {
-                Image(systemName: "wifi")
-                    .font(.system(size: 9))
-                    .foregroundStyle(palette.secondaryAccent)
-                Text(catalog.text("checkers_lan_ready"))
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(palette.muted)
+            if session.engine.winner == nil {
+                Button {
+                    let snapshot = session.engine
+                    Task {
+                        let move = await Task.detached {
+                            CheckersAI.bestMove(in: snapshot, depth: 3)
+                        }.value
+                        if session.engine == snapshot && !session.isAIThinking {
+                            hint = move
+                            session.selectedCoord = move?.from
+                        }
+                    }
+                } label: {
+                    Label(catalog.text("checkers_hint"), systemImage: "lightbulb")
+                }
+                .buttonStyle(.plain)
+                .disabled(session.isAIThinking)
+                .foregroundStyle(palette.secondaryAccent)
+                .font(.system(size: 11, weight: .medium))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.elevated.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if let move = session.engine.lastMove {
+                HStack {
+                    Text(catalog.format("checkers_move", session.engine.moveCount))
+                    Spacer()
+                    Text(move.from.notation + (move.isCapture ? " × " : " → ") + move.to.notation)
+                }
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(gold)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

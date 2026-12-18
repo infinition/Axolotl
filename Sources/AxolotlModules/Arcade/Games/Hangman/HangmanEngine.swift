@@ -30,6 +30,7 @@ public struct HangmanScoreSave: Codable, Equatable, Sendable {
 public struct HangmanEngine: Sendable {
     public static let maxMistakes = 6
 
+    public let spelling: String
     public private(set) var targetWord: String
     public private(set) var categoryKey: String
     public private(set) var guessedLetters: Set<Character> = []
@@ -37,6 +38,8 @@ public struct HangmanEngine: Sendable {
 
     public init(entry: HangmanWordEntry) {
         self.targetWord = Self.normalize(entry.word)
+        let letters = entry.word.uppercased().filter { !Self.normalize(String($0)).isEmpty }
+        spelling = letters.count == targetWord.count ? letters : targetWord
         self.categoryKey = entry.categoryKey
     }
 
@@ -58,8 +61,8 @@ public struct HangmanEngine: Sendable {
     }
 
     public var maskedLetters: [Character?] {
-        targetWord.map { char in
-            (guessedLetters.contains(char) || status == .lost) ? char : nil
+        zip(targetWord, spelling).map { char, display in
+            (guessedLetters.contains(char) || status == .lost) ? display : nil
         }
     }
 
@@ -77,66 +80,27 @@ public struct HangmanEngine: Sendable {
         }
     }
 
-    public static func randomWord(for language: AppLanguage) -> HangmanWordEntry {
-        let bank = language == .fr ? frenchWords : englishWords
-        return bank.randomElement() ?? HangmanWordEntry(word: "AXOLOTL", categoryKey: "hangman_cat_nature")
+    public var hint: Character? {
+        guard status == .playing else { return nil }
+        return targetWord.filter { !guessedLetters.contains($0) }.randomElement()
     }
 
-    public static let frenchWords: [HangmanWordEntry] = [
-        HangmanWordEntry(word: "AXOLOTL", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "SEQUOIA", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "CASCADE", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "GLACIER", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "VOLCAN", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "ORCHIDEE", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "HORIZON", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "TEMPETE", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "CLAVIER", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "RESEAU", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "NOYAU", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "SERVEUR", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "CAPTEUR", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "PIXEL", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "COMPILATEUR", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "NEBULEUSE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "GALAXIE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "ECLIPSE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "ORBITE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "COMETE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "SATURNE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "BOUSSOLE", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "ARCHIPEL", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "PHARE", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "ESCALE", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "SENTIER", categoryKey: "hangman_cat_travel")
-    ]
+    private static func words(_ language: AppLanguage) -> [HangmanWordEntry] {
+        let catalog = LocalizationCatalog.load(language)
+        return ["nature", "tech", "space", "travel"].flatMap { category in
+            catalog.text("hangman_words_\(category)").split(separator: " ").map {
+                HangmanWordEntry(word: String($0), categoryKey: "hangman_cat_\(category)")
+            }
+        }
+    }
 
-    public static let englishWords: [HangmanWordEntry] = [
-        HangmanWordEntry(word: "AXOLOTL", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "REDWOOD", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "GLACIER", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "VOLCANO", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "MONSOON", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "CANYON", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "HORIZON", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "MEADOW", categoryKey: "hangman_cat_nature"),
-        HangmanWordEntry(word: "KERNEL", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "COMPILER", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "NETWORK", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "SHADER", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "SOCKET", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "TERMINAL", categoryKey: "hangman_cat_tech"),
-        HangmanWordEntry(word: "NEBULA", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "ECLIPSE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "QUASAR", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "GALAXY", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "SOLSTICE", categoryKey: "hangman_cat_space"),
-        HangmanWordEntry(word: "COMPASS", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "HARBOR", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "ISLAND", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "SUMMIT", categoryKey: "hangman_cat_travel"),
-        HangmanWordEntry(word: "VOYAGE", categoryKey: "hangman_cat_travel")
-    ]
+    public static let frenchWords = words(.fr)
+    public static let englishWords = words(.en)
+
+    public static func randomWord(for language: AppLanguage, excluding previous: String = "") -> HangmanWordEntry {
+        let bank = language == .fr ? frenchWords : englishWords
+        return bank.filter { normalize($0.word) != previous }.randomElement() ?? bank[0]
+    }
 }
 
 @MainActor
@@ -144,6 +108,7 @@ public final class HangmanSession: ObservableObject {
     @Published public private(set) var engine: HangmanEngine
     @Published public private(set) var score: HangmanScoreSave
 
+    @Published public var usedHint = false
     private var language: AppLanguage
     private let saveURL = AxolotlStorage.fileURL(named: "hangman-score.json")
 
@@ -162,7 +127,8 @@ public final class HangmanSession: ObservableObject {
     }
 
     public func newRound() {
-        engine = HangmanEngine(entry: HangmanEngine.randomWord(for: language))
+        usedHint = false
+        engine = HangmanEngine(entry: HangmanEngine.randomWord(for: language, excluding: engine.targetWord))
     }
 
     @discardableResult
