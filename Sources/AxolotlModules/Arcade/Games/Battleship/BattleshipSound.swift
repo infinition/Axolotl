@@ -28,7 +28,7 @@ public final class BattleshipSoundPlayer {
         if let cached = cache[effect] {
             data = cached
         } else {
-            let generated = Self.wavData(from: Self.renderSamples(for: effect))
+            let generated = Self.generatedData(for: effect)
             cache[effect] = generated
             data = generated
         }
@@ -40,6 +40,10 @@ public final class BattleshipSoundPlayer {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
             self?.active.removeAll { $0.token == token }
         }
+    }
+
+    static func generatedData(for effect: BattleshipSoundEffect) -> Data {
+        wavData(from: renderSamples(for: effect))
     }
 
     private static func renderSamples(for effect: BattleshipSoundEffect) -> [Double] {
