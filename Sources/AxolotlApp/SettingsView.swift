@@ -100,6 +100,13 @@ public struct SettingsView: View {
                         }
                     )
                 )
+                toggleRow(
+                    title: coordinator.catalog.text("settings_sounds_toggle"),
+                    isOn: Binding(
+                        get: { coordinator.preferences.gameSoundsEnabled },
+                        set: { coordinator.setGameSoundsEnabled($0) }
+                    )
+                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

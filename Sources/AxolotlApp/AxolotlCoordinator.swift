@@ -442,6 +442,11 @@ public final class AxolotlCoordinator: ObservableObject {
         pulse(.switchCategory)
     }
 
+    public func setGameSoundsEnabled(_ enabled: Bool) {
+        preferences.gameSoundsEnabled = enabled
+        persistPreferences()
+    }
+
     public func toggleCategoryEnabled(_ category: AxolotlCategory) {
         guard category.isOptional else { return }
         if preferences.enabledCategories.contains(category) {

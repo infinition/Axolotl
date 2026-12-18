@@ -89,6 +89,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
     public var enableHalo: Bool
     public var enableLiquidElasticity: Bool
     public var openOnHover: Bool
+    public var gameSoundsEnabled: Bool
     public var enabledCategories: [AxolotlCategory]
 
     public init(
@@ -97,6 +98,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         enableHalo: Bool = true,
         enableLiquidElasticity: Bool = true,
         openOnHover: Bool = true,
+        gameSoundsEnabled: Bool = true,
         enabledCategories: [AxolotlCategory] = [.arcade, .shelf, .tools, .settings]
     ) {
         self.language = language
@@ -104,6 +106,29 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         self.enableHalo = enableHalo
         self.enableLiquidElasticity = enableLiquidElasticity
         self.openOnHover = openOnHover
+        self.gameSoundsEnabled = gameSoundsEnabled
         self.enabledCategories = enabledCategories
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case language
+        case theme
+        case enableHalo
+        case enableLiquidElasticity
+        case openOnHover
+        case gameSoundsEnabled
+        case enabledCategories
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AxolotlPreferences()
+        self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? defaults.language
+        self.theme = try container.decodeIfPresent(AxolotlTheme.self, forKey: .theme) ?? defaults.theme
+        self.enableHalo = try container.decodeIfPresent(Bool.self, forKey: .enableHalo) ?? defaults.enableHalo
+        self.enableLiquidElasticity = try container.decodeIfPresent(Bool.self, forKey: .enableLiquidElasticity) ?? defaults.enableLiquidElasticity
+        self.openOnHover = try container.decodeIfPresent(Bool.self, forKey: .openOnHover) ?? defaults.openOnHover
+        self.gameSoundsEnabled = try container.decodeIfPresent(Bool.self, forKey: .gameSoundsEnabled) ?? defaults.gameSoundsEnabled
+        self.enabledCategories = try container.decodeIfPresent([AxolotlCategory].self, forKey: .enabledCategories) ?? defaults.enabledCategories
     }
 }

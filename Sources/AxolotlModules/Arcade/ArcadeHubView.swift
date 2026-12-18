@@ -52,6 +52,7 @@ public struct ArcadeHubView: View {
     public let battleshipSession: BattleshipSession
     public let catalog: LocalizationCatalog
     public let palette: AxolotlPalette
+    @Binding public var soundEnabled: Bool
     public let onPulse: (HaloPulseKind) -> Void
 
     public init(
@@ -64,6 +65,7 @@ public struct ArcadeHubView: View {
         battleshipSession: BattleshipSession,
         catalog: LocalizationCatalog,
         palette: AxolotlPalette,
+        soundEnabled: Binding<Bool>,
         onPulse: @escaping (HaloPulseKind) -> Void
     ) {
         self.games = games
@@ -75,6 +77,7 @@ public struct ArcadeHubView: View {
         self.battleshipSession = battleshipSession
         self.catalog = catalog
         self.palette = palette
+        self._soundEnabled = soundEnabled
         self.onPulse = onPulse
     }
 
@@ -132,6 +135,7 @@ public struct ArcadeHubView: View {
                     session: battleshipSession,
                     catalog: catalog,
                     palette: palette,
+                    soundEnabled: $soundEnabled,
                     onBackToLibrary: closeActiveGame,
                     onPulse: onPulse
                 )

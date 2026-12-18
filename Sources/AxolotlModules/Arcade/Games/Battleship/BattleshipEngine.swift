@@ -10,6 +10,14 @@ public struct GridCoord: Codable, Hashable, Sendable {
         self.row = row
         self.col = col
     }
+
+    public var notation: String {
+        let letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
+        guard letters.indices.contains(col), row >= 0, row < BattleshipEngine.gridSize else {
+            return "\(row),\(col)"
+        }
+        return "\(letters[col])\(row + 1)"
+    }
 }
 
 public enum ShipOrientation: String, Codable, Sendable {
@@ -99,6 +107,8 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
     public var isPlayerTurn: Bool
     public var lastOutcome: ShotOutcome?
     public var lastShotCoord: GridCoord?
+    public var lastEnemyShotCoord: GridCoord?
+    public var lastEnemyOutcome: ShotOutcome?
 
     public init() {
         self.phase = .setup
@@ -110,6 +120,8 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
         self.isPlayerTurn = true
         self.lastOutcome = nil
         self.lastShotCoord = nil
+        self.lastEnemyShotCoord = nil
+        self.lastEnemyOutcome = nil
     }
 
     public static func isValidCoord(_ c: GridCoord) -> Bool {
@@ -209,6 +221,10 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
         guard phase == .setup else { return }
         phase = .playing
         isPlayerTurn = true
+        lastOutcome = nil
+        lastShotCoord = nil
+        lastEnemyShotCoord = nil
+        lastEnemyOutcome = nil
     }
 
     public var playerHitsOnEnemy: Set<GridCoord> {
@@ -291,6 +307,8 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
         } else {
             outcome = .miss
         }
+        lastEnemyShotCoord = coord
+        lastEnemyOutcome = outcome
 
         if playerShipsRemaining == 0 {
             phase = .aiWon
@@ -302,70 +320,101 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
 }
 
 public enum BattleshipAI {
+    public struct Knowledge: Equatable, Sendable {
+        public let firedShots: Set<GridCoord>
+        public let unsunkHits: [GridCoord]
+
+        public init(firedShots: Set<GridCoord>, unsunkHits: [GridCoord]) {
+            self.firedShots = firedShots
+            self.unsunkHits = unsunkHits
+        }
+
+        public init(engine: BattleshipEngine) {
+            self.firedShots = engine.enemyShots
+            self.unsunkHits = engine.aiUnsunkHits
+        }
+    }
+
     public static func chooseShot(in engine: BattleshipEngine) -> GridCoord? {
-        let fired = engine.enemyShots
+        chooseShot(knowledge: Knowledge(engine: engine))
+    }
+
+    public static func chooseShot<K: RandomNumberGenerator>(
+        in engine: BattleshipEngine,
+        using generator: inout K
+    ) -> GridCoord? {
+        chooseShot(knowledge: Knowledge(engine: engine), using: &generator)
+    }
+
+    public static func chooseShot(knowledge: Knowledge) -> GridCoord? {
+        var generator = SystemRandomNumberGenerator()
+        return chooseShot(knowledge: knowledge, using: &generator)
+    }
+
+    public static func chooseShot<K: RandomNumberGenerator>(
+        knowledge: Knowledge,
+        using generator: inout K
+    ) -> GridCoord? {
+        guard let tier = prioritizedCandidates(for: knowledge).first(where: { !$0.isEmpty }) else {
+            return nil
+        }
+        return tier.randomElement(using: &generator)
+    }
+
+    public static func prioritizedCandidates(for knowledge: Knowledge) -> [[GridCoord]] {
+        let fired = knowledge.firedShots
         let available: (GridCoord) -> Bool = {
             BattleshipEngine.isValidCoord($0) && !fired.contains($0)
         }
+        let hits = knowledge.unsunkHits.filter(BattleshipEngine.isValidCoord)
 
-        // Target mode: follow axis if 2+ unsunk hits align
-        if engine.aiUnsunkHits.count >= 2 {
-            let sortedByRow = engine.aiUnsunkHits.sorted { ($0.row, $0.col) < ($1.row, $1.col) }
-            let sameRow = sortedByRow.allSatisfy { $0.row == sortedByRow[0].row }
-            let sameCol = sortedByRow.allSatisfy { $0.col == sortedByRow[0].col }
+        var lineEnds: [GridCoord] = []
+        var neighbors: [GridCoord] = []
+        var parity: [GridCoord] = []
+        var fallback: [GridCoord] = []
 
-            if sameRow, let first = sortedByRow.first, let last = sortedByRow.last {
-                let ends = [
+        if hits.count >= 2 {
+            let sorted = hits.sorted { ($0.row, $0.col) < ($1.row, $1.col) }
+            let sameRow = sorted.allSatisfy { $0.row == sorted[0].row }
+            let sameCol = sorted.allSatisfy { $0.col == sorted[0].col }
+            if sameRow, let first = sorted.first, let last = sorted.last {
+                lineEnds.append(contentsOf: [
                     GridCoord(row: first.row, col: first.col - 1),
                     GridCoord(row: last.row, col: last.col + 1)
-                ].filter(available)
-                if let pick = ends.randomElement() {
-                    return pick
-                }
-            }
-            if sameCol, let first = sortedByRow.first, let last = sortedByRow.last {
-                let ends = [
+                ].filter(available))
+            } else if sameCol, let first = sorted.first, let last = sorted.last {
+                lineEnds.append(contentsOf: [
                     GridCoord(row: first.row - 1, col: first.col),
                     GridCoord(row: last.row + 1, col: last.col)
-                ].filter(available)
-                if let pick = ends.randomElement() {
-                    return pick
-                }
+                ].filter(available))
             }
         }
 
-        // Target mode: probe orthogonal neighbors of any unsunk hit
-        if !engine.aiUnsunkHits.isEmpty {
-            var neighbors: [GridCoord] = []
-            for hit in engine.aiUnsunkHits {
-                let candidates = [
-                    GridCoord(row: hit.row - 1, col: hit.col),
-                    GridCoord(row: hit.row + 1, col: hit.col),
-                    GridCoord(row: hit.row, col: hit.col - 1),
-                    GridCoord(row: hit.row, col: hit.col + 1)
-                ]
-                neighbors.append(contentsOf: candidates.filter(available))
-            }
-            if let pick = neighbors.randomElement() {
-                return pick
+        var seenNeighbors = Set<GridCoord>()
+        for hit in hits {
+            let orthogonal = [
+                GridCoord(row: hit.row - 1, col: hit.col),
+                GridCoord(row: hit.row + 1, col: hit.col),
+                GridCoord(row: hit.row, col: hit.col - 1),
+                GridCoord(row: hit.row, col: hit.col + 1)
+            ]
+            for candidate in orthogonal where available(candidate) && seenNeighbors.insert(candidate).inserted {
+                neighbors.append(candidate)
             }
         }
 
-        // Hunt mode: checkerboard parity cuts search space in half
-        var parityCells: [GridCoord] = []
-        var fallbackCells: [GridCoord] = []
         for row in 0..<BattleshipEngine.gridSize {
             for col in 0..<BattleshipEngine.gridSize {
                 let coord = GridCoord(row: row, col: col)
                 guard available(coord) else { continue }
                 if (row + col) % 2 == 0 {
-                    parityCells.append(coord)
+                    parity.append(coord)
                 } else {
-                    fallbackCells.append(coord)
+                    fallback.append(coord)
                 }
             }
         }
-        return parityCells.randomElement() ?? fallbackCells.randomElement()
+        return [lineEnds, neighbors, parity, fallback]
     }
 }
 
@@ -446,7 +495,11 @@ public final class BattleshipSession: ObservableObject {
         persist()
     }
 
-    public func fireAtEnemy(_ coord: GridCoord, onPulse: @escaping (HaloPulseKind) -> Void) {
+    public func fireAtEnemy(
+        _ coord: GridCoord,
+        soundEnabled: Bool = true,
+        onPulse: @escaping (HaloPulseKind) -> Void
+    ) {
         guard engine.phase == .playing, engine.isPlayerTurn, !isAIFiring else { return }
         guard let outcome = engine.firePlayerShot(at: coord) else { return }
         persist()
@@ -455,15 +508,30 @@ public final class BattleshipSession: ObservableObject {
         case .sunk:
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
             onPulse(.success)
+            if soundEnabled {
+                BattleshipSoundPlayer.shared.play(.sunk)
+            }
         case .hit:
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             onPulse(.hover)
+            if soundEnabled {
+                BattleshipSoundPlayer.shared.play(.hit)
+            }
         case .miss:
             NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+            if soundEnabled {
+                BattleshipSoundPlayer.shared.play(.miss)
+            }
         }
 
         if engine.phase == .playerWon {
             onPulse(.success)
+            if soundEnabled {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 360_000_000)
+                    BattleshipSoundPlayer.shared.play(.victory)
+                }
+            }
             return
         }
 
@@ -479,8 +547,24 @@ public final class BattleshipSession: ObservableObject {
                 if case .sunk = aiOutcome {
                     onPulse(.alert)
                 }
+                if soundEnabled {
+                    switch aiOutcome {
+                    case .miss:
+                        BattleshipSoundPlayer.shared.play(.enemyMiss)
+                    case .hit:
+                        BattleshipSoundPlayer.shared.play(.enemyHit)
+                    case .sunk:
+                        BattleshipSoundPlayer.shared.play(.enemySunk)
+                    }
+                }
                 if self.engine.phase == .aiWon {
                     onPulse(.alert)
+                    if soundEnabled {
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 360_000_000)
+                            BattleshipSoundPlayer.shared.play(.defeat)
+                        }
+                    }
                 }
             }
             self.isAIFiring = false

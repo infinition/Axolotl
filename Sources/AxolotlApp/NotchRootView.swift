@@ -345,6 +345,10 @@ public struct NotchRootView: View {
                 battleshipSession: coordinator.battleshipSession,
                 catalog: coordinator.catalog,
                 palette: palette,
+                soundEnabled: Binding(
+                    get: { coordinator.preferences.gameSoundsEnabled },
+                    set: { coordinator.setGameSoundsEnabled($0) }
+                ),
                 onPulse: { coordinator.pulse($0) }
             )
         case .shelf:
