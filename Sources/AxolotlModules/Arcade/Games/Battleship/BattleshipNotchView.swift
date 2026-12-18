@@ -204,7 +204,10 @@ public struct BattleshipNotchView: View {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .stroke(sonarCyan.opacity(0.8), lineWidth: 1.1)
                             .frame(width: cellSize + 1, height: cellSize + 1)
-                            .position(cellCenter(for: coord))
+                            .offset(
+                                x: cellCenter(for: coord).x - (cellSize + 1) / 2,
+                                y: cellCenter(for: coord).y - (cellSize + 1) / 2
+                            )
                             .allowsHitTesting(false)
                     }
                 } else if let coord = session.engine.lastEnemyShotCoord,
@@ -212,7 +215,10 @@ public struct BattleshipNotchView: View {
                     EnemyShotPulseRing(color: pulseColor(for: outcome))
                         .id("\(coord.row)-\(coord.col)-\(session.engine.enemyShots.count)")
                         .frame(width: cellSize + 2, height: cellSize + 2)
-                        .position(cellCenter(for: coord))
+                        .offset(
+                            x: cellCenter(for: coord).x - (cellSize + 2) / 2,
+                            y: cellCenter(for: coord).y - (cellSize + 2) / 2
+                        )
                         .allowsHitTesting(false)
                 }
             }
