@@ -62,7 +62,6 @@ public final class NotchWindowController {
         let host: NotchPassthroughHostingView<AnyView>
         var activeContentSize: CGSize
         var activeState: NotchExpansionState = .collapsed
-        var mouseIgnoreWorkItem: DispatchWorkItem?
 
         init(
             id: String,
@@ -115,7 +114,6 @@ public final class NotchWindowController {
         requestKeyFocus: Bool
     ) {
         guard let record = records[displayID] else { return }
-        record.mouseIgnoreWorkItem?.cancel()
         record.activeContentSize = contentSize
         record.activeState = state
         syncHitRect(for: record)
@@ -126,12 +124,7 @@ public final class NotchWindowController {
             if panel.isKeyWindow {
                 panel.resignKey()
             }
-            let work = DispatchWorkItem { [weak record, weak panel] in
-                guard let record, let panel, record.activeState == .collapsed else { return }
-                panel.ignoresMouseEvents = true
-            }
-            record.mouseIgnoreWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+            panel.ignoresMouseEvents = !activeNotchScreenRect(for: record, extraMargin: 0).contains(NSEvent.mouseLocation)
         } else {
             panel.ignoresMouseEvents = false
             panel.allowsKeyFocus = true
@@ -283,7 +276,6 @@ public final class NotchWindowController {
 
     private func removeRecord(_ id: String) {
         guard let record = records.removeValue(forKey: id) else { return }
-        record.mouseIgnoreWorkItem?.cancel()
         record.panel.orderOut(nil)
         record.panel.contentView = nil
     }
@@ -313,7 +305,7 @@ public final class NotchWindowController {
             }
             return .outside
         }
-        if record.metrics.hoverTriggerRect().contains(mouse) {
+        if record.metrics.hoverTriggerRect().contains(mouse) || activeNotchScreenRect(for: record, extraMargin: 0).contains(mouse) {
             return .insideNotch
         }
         if record.metrics.approachRect().contains(mouse) {
@@ -341,7 +333,14 @@ public final class NotchWindowController {
     }
 
     private func evaluatePointerLocation() {
-        let target = computePointerTarget(for: NSEvent.mouseLocation)
+        let mouse = NSEvent.mouseLocation
+        for record in records.values {
+            let ignore = !activeNotchScreenRect(for: record, extraMargin: 0).contains(mouse)
+            if record.panel.ignoresMouseEvents != ignore {
+                record.panel.ignoresMouseEvents = ignore
+            }
+        }
+        let target = computePointerTarget(for: mouse)
         if target.zone != currentZone || target.displayID != currentZoneDisplayID {
             currentZone = target.zone
             currentZoneDisplayID = target.displayID

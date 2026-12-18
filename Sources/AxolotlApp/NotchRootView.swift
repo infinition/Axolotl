@@ -87,10 +87,11 @@ public struct NotchRootView: View {
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .environment(\.locale, coordinator.catalog.language.locale)
         .animation(.spring(response: 0.40, dampingFraction: 0.78), value: effectiveState)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: coordinator.activeGameID)
         .onChange(of: isDropHovering) { _, targeted in
-            if targeted {
+            if targeted && coordinator.visibleCategories.contains(.shelf) {
                 coordinator.expand(to: .shelf, on: display.id)
                 coordinator.pulse(.drop)
             }
@@ -122,13 +123,11 @@ public struct NotchRootView: View {
             }
 
             // Expanded content stays fixed-width and glides smoothly out of the notch
-            expandedContent
-                .frame(width: AxolotlCoordinator.standardExpandedWidth, alignment: .top)
-                .offset(y: isExpanded ? 0 : -26)
-                .scaleEffect(x: isExpanded ? 1.0 : 0.86, y: isExpanded ? 1.0 : 0.82, anchor: .top)
-                .opacity(isExpanded ? 1.0 : 0.0)
-                .allowsHitTesting(isExpanded)
-                .animation(.spring(response: 0.38, dampingFraction: 0.80), value: isExpanded)
+            if isExpanded {
+                expandedContent
+                    .frame(width: AxolotlCoordinator.standardExpandedWidth, alignment: .top)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
     }
 
@@ -138,6 +137,8 @@ public struct NotchRootView: View {
                 Circle()
                     .fill(palette.accent)
                     .frame(width: 6, height: 6)
+            } else if coordinator.activity.hasBadge {
+                Image(systemName: coordinator.activity.symbol).foregroundStyle(palette.secondaryAccent)
             } else if !coordinator.shelfStore.items.isEmpty {
                 Image(systemName: "tray.full.fill")
                     .font(.system(size: 10))
@@ -161,6 +162,9 @@ public struct NotchRootView: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .bold))
                     .foregroundStyle(palette.accent.opacity(0.9))
+            } else if coordinator.activity.hasBadge {
+                ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog)
+                    .frame(width: 50)
             } else if !coordinator.shelfStore.items.isEmpty {
                 Text("\(coordinator.shelfStore.items.count)")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -242,7 +246,7 @@ public struct NotchRootView: View {
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(palette.secondaryAccent)
                 }
-                Text(Date(), style: .time)
+                TimelineView(.everyMinute) { tick in Text(tick.date, style: .time) }
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(palette.muted)
             }
@@ -274,20 +278,23 @@ public struct NotchRootView: View {
                         HStack(spacing: 5) {
                             Image(systemName: category.systemImage)
                                 .font(.system(size: 10, weight: .semibold))
-                            Text(coordinator.catalog.text(category.titleKey))
+                            if category != .settings || selected {
+                                Text(coordinator.catalog.text(category.titleKey))
                                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                 .lineLimit(1)
+                            }
                         }
                         .foregroundStyle(selected ? .black : palette.foreground.opacity(0.84))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 7)
                         .padding(.vertical, 5.5)
                         .background(selected ? palette.accent : palette.elevated, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .help(coordinator.catalog.text(category.titleKey))
                 }
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 2)
 
             HStack(spacing: 6) {
                 Button {
@@ -351,6 +358,8 @@ public struct NotchRootView: View {
                 ),
                 onPulse: { coordinator.pulse($0) }
             )
+        case .today:
+            TodayView(activity: coordinator.activity, catalog: coordinator.catalog, palette: palette)
         case .shelf:
             ShelfView(
                 store: coordinator.shelfStore,
@@ -372,6 +381,7 @@ public struct NotchRootView: View {
     }
 
     private func handleDirectNotchDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard coordinator.visibleCategories.contains(.shelf) else { return false }
         var accepted = false
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             accepted = true

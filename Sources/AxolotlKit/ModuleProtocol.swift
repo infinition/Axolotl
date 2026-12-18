@@ -3,6 +3,7 @@ import Foundation
 
 public enum AxolotlCategory: String, CaseIterable, Codable, Identifiable, Sendable {
     case arcade
+    case today
     case shelf
     case tools
     case settings
@@ -16,6 +17,7 @@ public enum AxolotlCategory: String, CaseIterable, Codable, Identifiable, Sendab
     public var systemImage: String {
         switch self {
         case .arcade: "gamecontroller.fill"
+        case .today: "calendar"
         case .shelf: "tray.and.arrow.down.fill"
         case .tools: "wand.and.stars"
         case .settings: "slider.horizontal.3"
@@ -89,6 +91,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
     public var enableHalo: Bool
     public var enableLiquidElasticity: Bool
     public var openOnHover: Bool
+    public var gesturesEnabled = true
     public var gameSoundsEnabled: Bool
     public var enabledCategories: [AxolotlCategory]
 
@@ -99,7 +102,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         enableLiquidElasticity: Bool = true,
         openOnHover: Bool = true,
         gameSoundsEnabled: Bool = true,
-        enabledCategories: [AxolotlCategory] = [.arcade, .shelf, .tools, .settings]
+        enabledCategories: [AxolotlCategory] = [.arcade, .today, .shelf, .tools, .settings]
     ) {
         self.language = language
         self.theme = theme
@@ -116,6 +119,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         case enableHalo
         case enableLiquidElasticity
         case openOnHover
+        case gesturesEnabled
         case gameSoundsEnabled
         case enabledCategories
     }
@@ -129,6 +133,12 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         self.enableLiquidElasticity = try container.decodeIfPresent(Bool.self, forKey: .enableLiquidElasticity) ?? defaults.enableLiquidElasticity
         self.openOnHover = try container.decodeIfPresent(Bool.self, forKey: .openOnHover) ?? defaults.openOnHover
         self.gameSoundsEnabled = try container.decodeIfPresent(Bool.self, forKey: .gameSoundsEnabled) ?? defaults.gameSoundsEnabled
+        self.gesturesEnabled = try container.decodeIfPresent(Bool.self, forKey: .gesturesEnabled) ?? true
         self.enabledCategories = try container.decodeIfPresent([AxolotlCategory].self, forKey: .enabledCategories) ?? defaults.enabledCategories
+        if !container.contains(.gesturesEnabled), enabledCategories.contains(.tools), !enabledCategories.contains(.today) {
+            enabledCategories.insert(.today, at: enabledCategories.firstIndex(of: .tools) ?? 0)
+        }
+        var seen = Set<AxolotlCategory>()
+        enabledCategories = enabledCategories.filter { seen.insert($0).inserted }
     }
 }

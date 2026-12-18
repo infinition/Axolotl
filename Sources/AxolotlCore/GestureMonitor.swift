@@ -17,7 +17,10 @@ public final class NotchGestureMonitor {
 
     public var onSwipe: ((NotchSwipeDirection) -> Void)?
     public var onSwipeDragDelta: ((CGFloat) -> Void)?
-    public var onEscape: (() -> Void)?
+    public var onEscape: (() -> Bool)?
+    public var allowVertical: (() -> Bool)?
+    public var allowHorizontal: (() -> Bool)?
+    private var tracking = false
     public var isPanelUnderCursor: (() -> Bool)?
 
     public init() {}
@@ -29,8 +32,7 @@ public final class NotchGestureMonitor {
             return event
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 {
-                self?.onEscape?()
+            if event.keyCode == 53, self?.onEscape?() == true {
                 return nil
             }
             return event
@@ -50,22 +52,25 @@ public final class NotchGestureMonitor {
 
     private func handleScroll(_ event: NSEvent) {
         guard event.hasPreciseScrollingDeltas else { return }
-        guard isPanelUnderCursor?() ?? true else { return }
+        guard event.momentumPhase.isEmpty else { return }
+        if event.phase == .ended || event.phase == .cancelled {
+            if tracking { onSwipeDragDelta?(0) }
+            tracking = false
+            return
+        }
 
         if event.phase == .began || event.phase == .mayBegin {
+            tracking = isPanelUnderCursor?() ?? true
             accumulatedX = 0
             accumulatedY = 0
             gestureHandled = false
         }
-
-        if event.momentumPhase != [] {
-            return
-        }
+        guard tracking, !gestureHandled else { return }
 
         accumulatedX += event.scrollingDeltaX
         accumulatedY += event.scrollingDeltaY
 
-        if !gestureHandled {
+        if allowHorizontal?() ?? true {
             let clamped = min(max(accumulatedX * 0.16, -12), 12)
             onSwipeDragDelta?(clamped)
         }
@@ -74,26 +79,19 @@ public final class NotchGestureMonitor {
         let verticalThreshold: CGFloat = 52
 
         if !gestureHandled {
-            if abs(accumulatedX) > horizontalThreshold && abs(accumulatedX) > abs(accumulatedY) * 1.35 {
+            if allowHorizontal?() != false && abs(accumulatedX) > horizontalThreshold && abs(accumulatedX) > abs(accumulatedY) * 1.35 {
                 gestureHandled = true
                 let direction: NotchSwipeDirection = accumulatedX < 0 ? .left : .right
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                 onSwipeDragDelta?(0)
                 onSwipe?(direction)
-            } else if abs(accumulatedY) > verticalThreshold && abs(accumulatedY) > abs(accumulatedX) * 1.35 {
+            } else if allowVertical?() != false && abs(accumulatedY) > verticalThreshold && abs(accumulatedY) > abs(accumulatedX) * 1.35 {
                 gestureHandled = true
                 let direction: NotchSwipeDirection = accumulatedY > 0 ? .down : .up
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
                 onSwipeDragDelta?(0)
                 onSwipe?(direction)
             }
-        }
-
-        if event.phase == .ended || event.phase == .cancelled {
-            accumulatedX = 0
-            accumulatedY = 0
-            gestureHandled = false
-            onSwipeDragDelta?(0)
         }
     }
 

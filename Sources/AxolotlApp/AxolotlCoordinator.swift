@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import AxolotlCore
 import AxolotlKit
 import AxolotlModules
@@ -26,6 +27,8 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var dropletSag: CGFloat = 0
     @Published public var swipeSkew: CGFloat = 0
 
+    let activity = LiveActivityStore()
+    private var observations = Set<AnyCancellable>()
     public let shelfStore = ShelfStore()
     public let colorStore = ColorPickerStore()
     public let shortcutsStore = ShortcutsStore()
@@ -104,8 +107,8 @@ public final class AxolotlCoordinator: ObservableObject {
         let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
         switch effective {
         case .collapsed:
-            let hasLiveBadge = !shelfStore.items.isEmpty || activeGameID != nil
-            let extraWidth: CGFloat = hasLiveBadge ? 56 : 0
+            let hasLiveBadge = activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
+            let extraWidth: CGFloat = hasLiveBadge ? 136 : 0
             return CGSize(
                 width: metrics.closedWidth + extraWidth,
                 height: metrics.closedHeight
@@ -129,7 +132,9 @@ public final class AxolotlCoordinator: ObservableObject {
                     )
                 }
                 return CGSize(width: width, height: 282 + topClearance)
-            case .shelf, .tools, .settings:
+            case .today, .tools, .settings:
+                return CGSize(width: width, height: 360 + topClearance)
+            case .shelf:
                 return CGSize(width: width, height: 282 + topClearance)
             }
         }
@@ -215,6 +220,13 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func start() {
+        activity.start()
+        activity.objectWillChange.merge(with: shelfStore.objectWillChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+                if self?.expansionState != .expanded { self?.syncWindowGeometry() }
+            }.store(in: &observations)
         windowController.onDisplaysChanged = { [weak self] infos in
             self?.handleDisplaysChanged(infos)
         }
@@ -248,7 +260,16 @@ public final class AxolotlCoordinator: ObservableObject {
         }
 
         gestureMonitor.isPanelUnderCursor = { [weak self] in
-            self?.windowController.isCursorInsidePanel() ?? false
+            guard let self, self.preferences.gesturesEnabled else { return false }
+            return self.windowController.isCursorInsideActivePanel(extraMargin: 0)
+        }
+        gestureMonitor.allowVertical = { [weak self] in
+            guard let self else { return false }
+            return self.expansionState != .expanded || self.pointerInHeader
+        }
+        gestureMonitor.allowHorizontal = { [weak self] in
+            guard let self else { return false }
+            return self.activeCategory == .arcade || self.pointerInHeader
         }
         gestureMonitor.onSwipeDragDelta = { [weak self] delta in
             guard let self, self.preferences.enableLiquidElasticity else { return }
@@ -260,15 +281,24 @@ public final class AxolotlCoordinator: ObservableObject {
             self?.handleSwipe(direction)
         }
         gestureMonitor.onEscape = { [weak self] in
-            self?.collapse(force: true)
+            guard let self, self.expansionState == .expanded, NSApp.keyWindow is KeyableNotchPanel else { return false }
+            self.collapse(force: true)
+            return true
         }
         gestureMonitor.start()
         syncWindowGeometry()
 
         // Smooth welcome unfold out of the hardware notch
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            self?.expand(to: .arcade)
+            guard let self, self.expansionState == .collapsed else { return }
+            self.expand(to: self.activeCategory)
         }
+    }
+
+    private var pointerInHeader: Bool {
+        guard let id = expandedDisplayID, let metrics = displayStates[id]?.metrics else { return false }
+        let top = metrics.topInset + (metrics.hasHardwareNotch ? metrics.closedHeight : 0)
+        return metrics.screenFrame.maxY - NSEvent.mouseLocation.y <= top + 46
     }
 
     public func toggleExpanded() {
@@ -283,6 +313,7 @@ public final class AxolotlCoordinator: ObservableObject {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
         if let category, visibleCategories.contains(category) {
+            if category != .arcade && activeGameID != nil { setActiveGame(nil) }
             activeCategory = category
         }
         expandedDisplayID = resolveDisplayID(displayID)
@@ -494,9 +525,7 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     private func wakeForExternalDrop(on displayID: String) {
-        if !preferences.enabledCategories.contains(.shelf) {
-            preferences.enabledCategories.append(.shelf)
-        }
+        guard preferences.enabledCategories.contains(.shelf) else { return }
         activeCategory = .shelf
         if activeGameID != nil {
             setActiveGame(nil)
@@ -517,7 +546,7 @@ public final class AxolotlCoordinator: ObservableObject {
         switch direction {
         case .down:
             if expansionState != .expanded {
-                expand(to: activeCategory)
+                expand(to: activeCategory, on: windowController.displayID(underCursor: NSEvent.mouseLocation))
             }
         case .up:
             collapse(force: true)

@@ -56,7 +56,7 @@ public struct SettingsView: View {
                     Button {
                         coordinator.toggleCategoryEnabled(category)
                     } label: {
-                        Label(coordinator.catalog.text(category.titleKey), systemImage: category.systemImage)
+                        Text(coordinator.catalog.text(category.titleKey))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(active ? .black : palette.muted)
                             .padding(.horizontal, 9)
@@ -69,6 +69,16 @@ public struct SettingsView: View {
             }
 
             VStack(spacing: 6) {
+                toggleRow(
+                    title: coordinator.catalog.text("gesture_setting"),
+                    isOn: Binding(
+                        get: { coordinator.preferences.gesturesEnabled },
+                        set: {
+                            coordinator.preferences.gesturesEnabled = $0
+                            coordinator.persistPreferences()
+                        }
+                    )
+                )
                 toggleRow(
                     title: coordinator.catalog.text("settings_halo_toggle"),
                     isOn: Binding(

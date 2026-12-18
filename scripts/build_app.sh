@@ -98,6 +98,15 @@ cat > "$CONTENTS/Info.plist" <<PLIST
 </plist>
 PLIST
 
+for lang in en fr; do
+  usage="$(plutil -extract cal_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
+  mkdir -p "$RESOURCES/$lang.lproj"
+  printf '"NSCalendarsFullAccessUsageDescription" = "%s";\n' "$usage" > "$RESOURCES/$lang.lproj/InfoPlist.strings"
+  if [ "$lang" = fr ]; then
+    plutil -insert NSCalendarsFullAccessUsageDescription -string "$usage" "$CONTENTS/Info.plist"
+  fi
+done
+
 codesign --force --deep --sign - --identifier "$IDENTIFIER" "$APP"
 
 if [ "$INSTALL" = true ]; then
