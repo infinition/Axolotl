@@ -43,11 +43,13 @@ final class UpcomingStore: ObservableObject {
         pending = Task { [weak self, reader] in
             let events = await reader.events(from: now, to: now.addingTimeInterval(86400))
             guard let self, !Task.isCancelled else { return }
-            self.item = DayPlanner.upcoming(events, now: now)
-            // Wake exactly when a meeting enters the preview interval, begins or ends.
-            if let change = events.filter({ !$0.allDay }).flatMap({
-                [$0.start.addingTimeInterval(-900), $0.start, $0.end]
-            }).filter({ $0 > now }).min() {
+            let instant = Date()
+            self.item = DayPlanner.upcoming(events, now: instant)
+            let boundaries = events.flatMap { event -> [Date] in
+                guard let interval = DayPlanner.previewInterval(for: event) else { return [] }
+                return [interval.start, event.start, interval.end]
+            }
+            if let change = boundaries.filter({ $0 > instant }).min() {
                 let update = Timer(fire: change.addingTimeInterval(0.1), interval: 0, repeats: false) { [weak self] _ in
                     Task { @MainActor in self?.reload() }
                 }

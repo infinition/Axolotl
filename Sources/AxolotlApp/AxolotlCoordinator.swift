@@ -147,7 +147,6 @@ public final class AxolotlCoordinator: ObservableObject {
 
     var hasCompactStatus: Bool {
         system.notice != nil || (!discreet && (system.banner != nil || system.firstUnread != nil)) ||
-            (visibleCategories.contains(.tools) && agents.priority?.state == .waiting) ||
             (media.hasTrack && (activity.end != nil || activity.paused != nil || activity.done))
     }
 
@@ -311,7 +310,7 @@ public final class AxolotlCoordinator: ObservableObject {
             self?.system.show(NotchNotice(symbol: connected ? "bolt.fill" : "battery.50percent", key: connected ? "ac_on" : "ac_off"))
         }.store(in: &observations)
         agents.onSignal = { [weak self] state in
-            guard let self, self.visibleCategories.contains(.tools) else { return }
+            guard let self, self.visibleCategories.contains(.tools), !self.discreet else { return }
             self.system.show(NotchNotice(symbol: "cpu", key: "agent_" + state.rawValue))
             self.pulse(state == .waiting ? .alert : state == .done ? .success : .hover)
         }

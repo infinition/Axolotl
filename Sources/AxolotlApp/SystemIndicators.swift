@@ -80,7 +80,7 @@ final class SystemIndicators: ObservableObject {
         dismiss?.cancel()
         self.notice = notice
         dismiss = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(notice.key == "agent_waiting" ? 6 : 2))
             if !Task.isCancelled { self?.notice = nil }
         }
     }

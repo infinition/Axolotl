@@ -71,9 +71,18 @@ public enum DayPlanner {
         return gaps
     }
 
+    public static func previewInterval(for event: AgendaItem) -> DateInterval? {
+        guard !event.allDay, event.end > event.start else { return nil }
+        return DateInterval(start: event.start.addingTimeInterval(-900),
+                            end: min(event.end, event.start.addingTimeInterval(300)))
+    }
+
     public static func upcoming(_ items: [AgendaItem], now: Date) -> AgendaItem? {
-        let timed = items.filter { !$0.allDay && $0.end > now }.sorted { $0.start < $1.start }
-        if let future = timed.first(where: { $0.start > now && $0.start.timeIntervalSince(now) <= 900 }) {
+        let timed = items.filter {
+            guard let interval = previewInterval(for: $0) else { return false }
+            return interval.start <= now && now < interval.end
+        }.sorted { $0.start < $1.start }
+        if let future = timed.first(where: { $0.start > now }) {
             return future
         }
         return timed.last { $0.start <= now }

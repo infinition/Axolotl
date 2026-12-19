@@ -97,32 +97,46 @@ struct TodayView: View {
                     .help(catalog.text(delta < 0 ? "cal_prev" : "cal_next"))
                 }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 3) {
-                ForEach(grid.weekdays.indices, id: \.self) { i in
-                    Text(grid.weekdays[i]).foregroundStyle(palette.muted)
+            // Keep the 42 cells and their markers in the same animated layout.
+            Grid(horizontalSpacing: 4, verticalSpacing: 3) {
+                GridRow {
+                    ForEach(grid.weekdays.indices, id: \.self) { i in
+                        Text(grid.weekdays[i]).foregroundStyle(palette.muted)
+                    }
                 }
-                ForEach(grid.days, id: \.self) { day in
-                    let selected = calendar.isDate(day, inSameDayAs: date)
-                    let current = calendar.isDate(day, equalTo: date, toGranularity: .month)
-                    Button { date = day } label: {
-                        Text(day, format: .dateTime.day())
-                            .foregroundStyle(selected ? .black : (current ? palette.foreground : palette.muted.opacity(0.6)))
-                            .frame(width: 30, height: 31)
-                            .background(selected ? palette.accent : .clear, in: RoundedRectangle(cornerRadius: 9))
-                            .overlay {
-                                if calendar.isDateInToday(day) {
-                                    RoundedRectangle(cornerRadius: 9).stroke(palette.accent)
-                                }
+                ForEach(0..<6, id: \.self) { week in
+                    GridRow {
+                        ForEach(0..<7, id: \.self) { column in
+                            let index = 7 * week + column
+                            if grid.days.indices.contains(index) {
+                                dayButton(grid.days[index])
                             }
-                            .overlay(alignment: .bottom) {
-                                if daysWithEvents.contains(day) {
-                                    Circle().fill(selected ? .black : palette.secondaryAccent).frame(width: 4).padding(.bottom, 2)
-                                }
-                            }
-                            .contentShape(Rectangle())
+                        }
                     }
                 }
             }
+            .geometryGroup()
+        }
+    }
+
+    private func dayButton(_ day: Date) -> some View {
+        let selected = calendar.isDate(day, inSameDayAs: date)
+        let current = calendar.isDate(day, equalTo: date, toGranularity: .month)
+        return Button { date = day } label: {
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 9).fill(selected ? palette.accent : .clear)
+                RoundedRectangle(cornerRadius: 9).stroke(palette.accent)
+                    .opacity(calendar.isDateInToday(day) ? 1 : 0)
+                Text(day, format: .dateTime.day())
+                    .foregroundStyle(selected ? .black : (current ? palette.foreground : palette.muted.opacity(0.6)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Circle().fill(selected ? .black : palette.secondaryAccent)
+                    .frame(width: 4, height: 4).padding(.bottom, 2)
+                    .opacity(daysWithEvents.contains(day) ? 1 : 0)
+            }
+            .frame(width: 30, height: 31)
+            .geometryGroup()
+            .contentShape(Rectangle())
         }
     }
 

@@ -50,6 +50,10 @@ final class AgendaTests: XCTestCase {
     func testLiveMeetingSwitchesAtPreviewBoundaryAndExpires() {
         let a = event(1000, 2500), b = event(2600, 3200)
         let list = [b, a]
+        XCTAssertEqual(DayPlanner.upcoming(list, now: Date(timeIntervalSince1970: 1299))?.id, a.id)
+        XCTAssertNil(DayPlanner.upcoming(list, now: Date(timeIntervalSince1970: 1300)))
+        XCTAssertNil(DayPlanner.upcoming([event(50, 80)], now: Date(timeIntervalSince1970: 80)))
+        XCTAssertNil(DayPlanner.previewInterval(for: event(0, 0)))
         XCTAssertNil(DayPlanner.upcoming(list, now: Date(timeIntervalSince1970: 99)))
         XCTAssertEqual(DayPlanner.upcoming(list, now: Date(timeIntervalSince1970: 100))?.id, a.id)
         XCTAssertEqual(DayPlanner.upcoming(list, now: Date(timeIntervalSince1970: 1700))?.id, b.id)

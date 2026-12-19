@@ -161,7 +161,7 @@ public struct NotchRootView: View {
     }
 
     private var needsAttention: Bool {
-        coordinator.visibleCategories.contains(.tools) && coordinator.agents.priority?.state == .waiting
+        !coordinator.discreet && coordinator.visibleCategories.contains(.tools) && coordinator.agents.priority?.state == .waiting
     }
 
     private var collapsedOrPeekingContent: some View {
@@ -225,17 +225,17 @@ public struct NotchRootView: View {
     private var compactStatus: some View {
         HStack(spacing: 12) {
             if let notice = coordinator.system.notice {
-                Label(coordinator.catalog.text(notice.key), systemImage: notice.symbol)
+                if notice.key == "agent_waiting" {
+                    Button { coordinator.openTool(.agents, displayID: display.id) } label: {
+                        Label(coordinator.catalog.text(notice.key), systemImage: notice.symbol).foregroundStyle(.orange)
+                    }
+                } else {
+                    Label(coordinator.catalog.text(notice.key), systemImage: notice.symbol)
+                }
                 if let level = notice.percent {
                     ProgressView(value: Double(level), total: 100).controlSize(.small)
                         .tint(palette.secondaryAccent).frame(width: 56)
                     Text(coordinator.catalog.format("power_level", level))
-                }
-            }
-            if needsAttention {
-                Button { coordinator.openTool(.agents, displayID: display.id) } label: {
-                    Label(coordinator.catalog.text("agent_waiting"), systemImage: "cpu")
-                        .foregroundStyle(.orange)
                 }
             }
             if !coordinator.discreet, let banner = coordinator.system.banner {
