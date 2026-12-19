@@ -23,17 +23,22 @@ final class MediaStore: ObservableObject {
         didSet { UserDefaults.standard.set(lines, forKey: "lyrics.lines") }
     }
     @Published var showLyrics = false
-    @Published private(set) var safariVideo = false
-    @Published private(set) var inPip = false
-    @Published var detectSafari = UserDefaults.standard.bool(forKey: "media.detectSafari") {
+    @Published var backdrop = min(1, max(0, UserDefaults.standard.object(forKey: "lyrics.opacity") as? Double ?? 1)) {
+        didSet { UserDefaults.standard.set(backdrop, forKey: "lyrics.opacity") }
+    }
+    @Published var detectSystem = !UserDefaults.standard.bool(forKey: "media.systemOff") {
         didSet {
-            UserDefaults.standard.set(detectSafari, forKey: "media.detectSafari")
-            if !detectSafari && source == .safari { stop() }
+            UserDefaults.standard.set(!detectSystem, forKey: "media.systemOff")
+            if !detectSystem && source == .system { stop() }
             configureDetection()
         }
     }
-    private var safariRefresh: Task<Void, Never>?
-    private var safariDiscovery: Task<Void, Never>?
+    @Published private(set) var systemName = ""
+    private let system = SystemPlayback()
+    private(set) var latest: NowPlaying?
+    private var dismissed: String?
+    private var manual = false
+    private var systemFallback = false
     private var playbackRate = 1.0
 
     @Published var automaticLyrics = UserDefaults.standard.bool(forKey: "lyrics.automatic") {
@@ -54,7 +59,7 @@ final class MediaStore: ObservableObject {
     private var cachedLyrics: [(title: String, artist: String, duration: Double, lyrics: Lyrics)] = []
 
     private func loadAutomaticLyrics() {
-        guard automaticLyrics, hasTrack, !hasVideo, source != .safari, !importedLyrics else { return }
+        guard automaticLyrics, hasTrack, !hasVideo, source != .system, !importedLyrics else { return }
         showLyrics = true
         guard lyrics.cues.isEmpty, !artist.isEmpty else { return }
         if let match = cachedLyrics.first(where: { $0.title == title && $0.artist == artist && abs($0.duration - duration) < 1 }) {
@@ -78,13 +83,12 @@ final class MediaStore: ObservableObject {
 
     private func configureDetection() {
         detectionObservers.removeAll()
-        safariDiscovery?.cancel()
-        if detectionEnabled && detectSafari {
-            NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
-                .receive(on: RunLoop.main)
-                .sink { [weak self] _ in self?.discoverSafari() }.store(in: &detectionObservers)
-            discoverSafari()
+        system.onUpdate = { [weak self] item in self?.receive(item) }
+        system.onFailure = { [weak self] in
+            if self?.source == .system { self?.problem = "system_failure" }
         }
+        if detectionEnabled && (detectSystem || source == .system) { system.start() }
+        else { system.stop(); latest = nil }
         guard detectionEnabled, detect else { return }
         let clients = [MusicSource.music, .spotify]
         if source == .local && queue.isEmpty {
@@ -96,7 +100,7 @@ final class MediaStore: ObservableObject {
                           let current = try? await remote.read(client, action: .read), current.playing else { continue }
                     guard self?.detect == true, self?.detectionEnabled == true, self?.source == .local,
                           self?.queue.isEmpty == true else { return }
-                    self?.connect(client)
+                    self?.connect(client, automatic: true)
                     return
                 }
             }
@@ -105,47 +109,64 @@ final class MediaStore: ObservableObject {
             DistributedNotificationCenter.default().publisher(for: client.notification)
                 .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
                 .sink { [weak self] note in
-                    guard let self, self.source != client, self.queue.isEmpty,
+                    guard let self, !self.manual, self.source != client, self.queue.isEmpty,
                           (note.userInfo?["Player State"] as? String)?.lowercased() == "playing",
                           !NSRunningApplication.runningApplications(withBundleIdentifier: client.bundleID).isEmpty
                     else { return }
-                    self.connect(client)
+                    self.connect(client, automatic: true)
                 }.store(in: &detectionObservers)
         }
     }
 
-    // Discovery only inspects the active tab while Safari is in front and the option is enabled.
-    private func discoverSafari() {
-        safariDiscovery?.cancel()
-        guard detectionEnabled, detectSafari, source != .safari,
-              NSWorkspace.shared.frontmostApplication?.bundleIdentifier == MusicSource.safari.bundleID else { return }
-        safariDiscovery = Task { [weak self, remote] in
-            while !Task.isCancelled {
-                guard self?.queue.isEmpty == true, self?.source != .safari,
-                      NSWorkspace.shared.frontmostApplication?.bundleIdentifier == MusicSource.safari.bundleID else { return }
-                do {
-                    let track = try await remote.read(.safari, action: .read)
-                    if track.playing, !Task.isCancelled, self?.queue.isEmpty == true {
-                        self?.connect(.safari)
-                        return
-                    }
-                } catch SafariError.noMedia {
-                    // A video may start later in this tab.
-                } catch { return }
-                try? await Task.sleep(for: .seconds(4))
-            }
-        }
+    var alternative: String? {
+        guard detectSystem, let item = latest, source != .system, source != .local, source.bundleID != item.owner else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: item.owner).first?.localizedName ?? item.owner
     }
 
-    private func scheduleSafariRead() {
-        safariRefresh?.cancel()
-        guard source == .safari, hasTrack else { return }
-        let seconds = playing ? 3 : 7
-        safariRefresh = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled, self?.source == .safari else { return }
-            self?.updateRemote(.read)
+    private func receive(_ item: NowPlaying?) {
+        let prior = latest
+        if item?.owner != prior?.owner { systemFallback = false }
+        latest = item
+        guard queue.isEmpty, !manual || source == .system else {
+            if prior?.owner != item?.owner { objectWillChange.send() }
+            return
         }
+        guard let item else {
+            dismissed = nil
+            if source == .system { resetTrack() }
+            return
+        }
+        if item.title != dismissed || !item.playing { dismissed = nil }
+        guard dismissed == nil, item.playing || (source == .system && (hasTrack || manual)) else { return }
+        if detect && !manual && !systemFallback, let app = [MusicSource.music, .spotify].first(where: { $0.bundleID == item.owner }) {
+            if source != app { connect(app, automatic: true) }
+            return
+        }
+        guard detectSystem || source == .system else { return }
+        if source != .system {
+            externalTask?.cancel()
+            sourceObservers.removeAll()
+            source = .system
+            resetTrack()
+        }
+        let changed = title != item.title || artist != (item.artist ?? "") || prior?.owner != item.owner
+        if changed {
+            resetTrack()
+            title = item.title
+            artist = item.artist ?? ""
+            album = item.album ?? ""
+            systemName = NSRunningApplication.runningApplications(withBundleIdentifier: item.owner).first?.localizedName ?? item.owner
+            showLyrics = false
+        }
+        if let bytes = item.artworkData, changed || bytes != prior?.artworkData || cover == nil {
+            cover = NSImage(data: bytes)
+        }
+        if problem == "system_failure" { problem = nil }
+        if duration != item.duration ?? 0 { duration = item.duration ?? 0 }
+        playbackRate = item.playbackRate ?? 1
+        start = .now
+        offset = item.position(at: start)
+        if playing != item.playing { playing = item.playing }
     }
 
     let player = AVPlayer()
@@ -204,14 +225,14 @@ final class MediaStore: ObservableObject {
         duration = 0
         playing = false
         offset = 0
-        safariVideo = false
-        inPip = false
+        systemName = ""
         playbackRate = 1
     }
 
     func stop() {
-        safariRefresh?.cancel()
-        safariDiscovery?.cancel()
+        if source == .system { dismissed = title }
+        manual = false
+        if !detectSystem { system.stop() }
         externalTask?.cancel()
         sourceObservers.removeAll()
         playbackObservers.removeAll()
@@ -319,11 +340,17 @@ final class MediaStore: ObservableObject {
         }
     }
 
-    func connect(_ newSource: MusicSource) {
+    func connect(_ newSource: MusicSource, automatic: Bool = false) {
         stop()
+        manual = !automatic && newSource != .local
+        dismissed = nil
         source = newSource
         guard source != .local else { return }
-        if source != .safari {
+        if source == .system {
+            system.start()
+            receive(latest)
+            return
+        } else {
             DistributedNotificationCenter.default().publisher(for: source.notification)
                 .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
                 .sink { [weak self] _ in self?.updateRemote(.read) }
@@ -339,26 +366,22 @@ final class MediaStore: ObservableObject {
 
     private func updateRemote(_ action: PlaybackAction) {
         guard source != .local else { return }
-        safariRefresh?.cancel()
         externalTask?.cancel()
-        externalTask = Task { [weak self, source, remote, inPip] in
+        externalTask = Task { [weak self, source, remote] in
             let track: RemoteTrack
             do {
                 track = try await remote.read(source, action: action)
             } catch {
                 guard let self, !Task.isCancelled, self.source == source else { return }
-                if case .pip = action {
-                    self.problem = "safari_pip_error"
-                    self.scheduleSafariRead()
+                if let item = self.latest, item.owner == source.bundleID, self.detectSystem {
+                    self.sourceObservers.removeAll()
+                    self.source = .system
+                    self.systemFallback = true
+                    self.receive(item)
                     return
                 }
                 self.resetTrack()
-                self.problem = source != .safari ? "remote_failure" : (error is SafariError ? "safari_empty" : "safari_access")
-                if source == .safari && error is SafariError && self.detectSafari {
-                    self.source = .local
-                    self.sourceObservers.removeAll()
-                    self.discoverSafari()
-                }
+                self.problem = "remote_failure"
                 return
             }
             guard let self, !Task.isCancelled, self.source == source else { return }
@@ -369,8 +392,7 @@ final class MediaStore: ObservableObject {
                 self.album = track.album
                 self.duration = track.duration
                 self.lyrics = Lyrics(track.lyrics ?? "")
-                if source == .safari { self.showLyrics = false }
-                else if !self.lyrics.plain.isEmpty { self.showLyrics = true }
+                if !self.lyrics.plain.isEmpty { self.showLyrics = true }
                 self.loadAutomaticLyrics()
                 self.loadTask = Task {
                     let data = try? await remote.cover(source, track: track)
@@ -384,24 +406,14 @@ final class MediaStore: ObservableObject {
             self.offset = track.position
             self.duration = track.duration
             self.playing = track.playing
-            if source == .safari {
-                self.playbackRate = track.rate ?? 1
-                self.safariVideo = track.video == true
-                self.inPip = track.pip == true
-                if case .pip = action {
-                    self.problem = self.inPip == inPip ? "safari_pip_error" : nil
-                } else if self.problem == "safari_pip_error" {
-                    self.problem = nil
-                }
-                self.scheduleSafariRead()
-            }
         }
     }
 
     func perform(_ action: PlaybackAction) {
+        if source == .system { system.send(action); return }
         if source != .local { updateRemote(action); return }
         switch action {
-        case .read, .pip: break
+        case .read: break
         case .toggle: playing ? player.pause() : player.play()
         case .next: play((index + 1) % max(1, queue.count))
         case .previous: play(index == 0 ? queue.count - 1 : index - 1)

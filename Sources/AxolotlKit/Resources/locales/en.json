@@ -206,7 +206,7 @@
   "power": "Battery",
   "power_level": "%d%%",
   "cal_usage": "Axolotl displays your calendar events in the notch.",
-  "media_usage": "Axolotl controls Music, Spotify or media in the active Safari tab.",
+  "media_usage": "Axolotl controls Music and Spotify when selected.",
   "cat_media": "Player",
   "media_local": "Files",
   "media_music": "Music",
@@ -362,12 +362,6 @@
   "accent_color": "Accent",
   "accent_default": "Default",
   "accent_choose": "Custom",
-  "media_safari": "Safari",
-  "safari_auto": "Detect media in the active Safari tab (JavaScript)",
-  "safari_access": "Allow Automation and enable “Allow JavaScript from Apple Events” in Safari Developer settings.",
-  "safari_hint": "Active Safari tab · Controls follow this tab.",
-  "safari_empty": "Start media in the active tab, then click Safari.",
-  "safari_pip_error": "If Safari blocks picture in picture, use the Safari Page menu.",
   "game_pearls_title": "Pearls 2048",
   "game_pearls_subtitle": "Merge equal pearls to reach 2048",
   "game_cenote_title": "Cenote",
@@ -395,5 +389,10 @@
   "lan_light": "You play light",
   "lan_dark": "You play dark",
   "lan_usage": "Axolotl finds another Mac for a game of checkers or naval strategy.",
-  "weather_widgets": "Snow and rain on desktop widgets and LiveFrame"
+  "weather_widgets": "Snow and rain on desktop widgets and LiveFrame",
+  "system_auto": "Follow macOS playback, including Safari and YouTube",
+  "system_failure": "System playback or command unavailable.",
+  "system_hint": "Start playback in Safari or a media app.",
+  "media_system": "System",
+  "caption_bg": "Lyrics background opacity"
 }

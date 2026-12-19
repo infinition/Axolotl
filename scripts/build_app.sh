@@ -121,6 +121,7 @@ for lang in en fr; do
   fi
 done
 
+bash scripts/build_media.sh "$CONTENTS"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$RESOURCES/"
 codesign --force --deep --sign - --identifier "$IDENTIFIER" "$APP"
 

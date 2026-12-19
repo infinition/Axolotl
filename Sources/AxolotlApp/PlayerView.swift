@@ -12,7 +12,7 @@ struct CoverView: View {
             if let cover = media.cover {
                 Image(nsImage: cover).resizable().scaledToFill()
             } else {
-                Image(systemName: media.hasVideo || media.safariVideo ? "film" : "music.note")
+                Image(systemName: media.hasVideo ? "film" : "music.note")
                     .font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
             }
         }
@@ -38,6 +38,7 @@ struct CaptionView: View {
                 }
             }
         }
+        .shadow(color: .black, radius: 2, y: 1)
         .padding(.horizontal, 15)
     }
 }
@@ -58,7 +59,7 @@ struct PlayerView: View {
                         if !active { media.connect(source) }
                         else if source != .local { media.perform(.read) }
                     } label: {
-                        Text(catalog.text("media_" + source.rawValue))
+                        Text(active && source == .system && !media.systemName.isEmpty ? media.systemName : catalog.text("media_" + source.rawValue)).lineLimit(1).frame(maxWidth: 90)
                             .padding(.horizontal, 11).padding(.vertical, 6)
                             .foregroundStyle(active ? palette.onAccent : palette.foreground)
                             .background(active ? palette.accentFill : palette.elevated, in: Capsule())
@@ -158,9 +159,7 @@ struct PlayerView: View {
                         .foregroundStyle(palette.accent)
                     icon("forward.fill", "media_next") { media.perform(.next) }
                     Spacer()
-                    if media.safariVideo {
-                        icon(media.inPip ? "pip.exit" : "pip.enter", "media_pip") { media.perform(.pip) }
-                    } else if media.hasVideo {
+                    if media.hasVideo {
                         icon("pip.enter", "media_pip") { media.showVideo(catalog: catalog); collapse() }
                     }
                     if media.source != .local {
@@ -195,7 +194,7 @@ struct PlayerView: View {
                     }
                 }
             }
-        } else { message(media.source == .safari ? "safari_hint" : "remote_hint") }
+        } else { message(media.source == .system ? "system_hint" : "remote_hint") }
     }
 
     @ViewBuilder private var lyricSheet: some View {

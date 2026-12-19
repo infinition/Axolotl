@@ -59,7 +59,19 @@ public struct NotchRootView: View {
                 .frame(width: design.width, height: design.height, alignment: .top)
                 .scaleEffect(contentSize.width / max(1, design.width), anchor: .top)
                 .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
-                .background(notchSurface)
+                .background {
+                    if !isExpanded && !coordinator.discreet && coordinator.media.playing && coordinator.media.captionCount > 0 {
+                        let top = display.metrics.closedHeight
+                        let bottom = top + CGFloat(coordinator.media.captionCount * 18) + 2
+                        notchSurface.mask(alignment: .top) {
+                            VStack(spacing: 0) {
+                                Color.white.frame(height: top)
+                                Color.white.opacity(coordinator.media.backdrop).frame(height: bottom - top)
+                                Color.white.opacity(coordinator.hasCompactStatus || coordinator.upcoming.item != nil ? 1 : coordinator.media.backdrop)
+                            }
+                        }
+                    } else { notchSurface }
+                }
                 .clipShape(liquidShape)
                 .overlay(
                     rimShape
@@ -124,12 +136,7 @@ public struct NotchRootView: View {
             if !isExpanded {
                 VStack(spacing: 0) {
                     collapsedOrPeekingContent.frame(height: display.metrics.closedHeight)
-                    if coordinator.media.problem == "safari_pip_error" {
-                        Button { coordinator.expand(to: .media, on: display.id) } label: {
-                            Text(coordinator.catalog.text("safari_pip_error")).font(.system(size: 10))
-                                .lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(palette.secondaryAccent)
-                        }.buttonStyle(.plain).frame(height: 22)
-                    } else if coordinator.showTrack {
+                    if coordinator.showTrack {
                         Button { coordinator.expand(to: .media, on: display.id) } label: {
                             HStack(spacing: 6) {
                                 Text(coordinator.media.title).foregroundStyle(palette.foreground)
@@ -142,8 +149,22 @@ public struct NotchRootView: View {
                     if !coordinator.discreet && coordinator.media.playing && coordinator.media.captionCount > 0 {
                         CaptionView(media: coordinator.media)
                     }
+                    if effectiveState == .peeking && !coordinator.discreet && coordinator.media.hasTrack {
+                        HStack(spacing: 12) {
+                            Button { coordinator.expand(to: .media, on: display.id) } label: {
+                                Label(coordinator.media.systemName.isEmpty ? coordinator.catalog.text("media_" + coordinator.media.source.rawValue) : coordinator.media.systemName, systemImage: "waveform")
+                            }
+                            if let other = coordinator.media.alternative {
+                                Button(other) { coordinator.media.connect(.system) }
+                            }
+                            if coordinator.visibleCategories.contains(.tools) {
+                                directTool(.shortcuts, icon: "bolt.horizontal.fill", key: "tools_shortcuts")
+                                directTool(.terminal, icon: "terminal", key: "tools_terminal")
+                            }
+                        }.font(.caption).buttonStyle(.plain).foregroundStyle(palette.accent).frame(height: 22)
+                    }
                     if coordinator.hasCompactStatus { compactStatus.frame(height: 22) }
-                    if let event = coordinator.upcoming.item {
+                    if !coordinator.discreet, let event = coordinator.upcoming.item {
                         meetingRow(event).frame(height: 22)
                     }
                 }
@@ -178,7 +199,7 @@ public struct NotchRootView: View {
                     if coordinator.discreet { Image(systemName: "music.note") }
                     else { CoverView(media: coordinator.media, size: min(display.metrics.closedHeight - 5, 28)) }
                 }
-            } else if let notice = coordinator.system.notice {
+            } else if let notice = coordinator.visibleNotice {
                 Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
             } else if coordinator.activity.hasBadge {
                 Image(systemName: coordinator.activity.symbol).foregroundStyle(palette.secondaryAccent)
@@ -230,7 +251,7 @@ public struct NotchRootView: View {
 
     private var compactStatus: some View {
         HStack(spacing: 12) {
-            if let notice = coordinator.system.notice {
+            if let notice = coordinator.visibleNotice {
                 if notice.key == "agent_waiting" {
                     Button { coordinator.openTool(.agents, displayID: display.id) } label: {
                         Label(coordinator.catalog.text(notice.key), systemImage: notice.symbol).foregroundStyle(.orange)
@@ -246,9 +267,12 @@ public struct NotchRootView: View {
             }
             if !coordinator.discreet, let banner = coordinator.system.banner {
                 bannerButton(banner)
-            } else if !coordinator.discreet, let id = coordinator.system.firstUnread {
+            }
+            if !coordinator.discreet {
+                ForEach(coordinator.system.unread.keys.sorted().filter { $0 != coordinator.system.banner?.appID }.prefix(3), id: \.self) { id in
                 Button { openApp(id) } label: {
                     Label(coordinator.system.unread[id] ?? "", systemImage: id == "com.apple.mail" ? "envelope.fill" : "bubble.left.fill")
+                }
                 }
             }
             if coordinator.media.hasTrack && (coordinator.activity.end != nil || coordinator.activity.paused != nil || coordinator.activity.done) {
@@ -361,7 +385,7 @@ public struct NotchRootView: View {
 
             if !display.metrics.hasHardwareNotch, !coordinator.discreet, let banner = coordinator.system.banner {
                 bannerButton(banner).padding(.top, 5)
-            } else if !display.metrics.hasHardwareNotch, let notice = coordinator.system.notice {
+            } else if !display.metrics.hasHardwareNotch, let notice = coordinator.visibleNotice {
                 HStack {
                     Image(systemName: notice.symbol)
                     Text(coordinator.catalog.text(notice.key))
@@ -435,11 +459,15 @@ public struct NotchRootView: View {
                 if coordinator.friendVisible { friend }
                 if !coordinator.discreet, let banner = coordinator.system.banner {
                     bannerButton(banner)
-                } else if let notice = coordinator.system.notice {
+                } else if !coordinator.discreet, let id = coordinator.system.firstUnread, coordinator.visibleNotice == nil {
+                    Button { openApp(id) } label: {
+                        Label(coordinator.system.unread[id] ?? "", systemImage: "bell.badge.fill")
+                    }.buttonStyle(.plain).foregroundStyle(palette.accent)
+                } else if let notice = coordinator.visibleNotice {
                     Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
                     Text(coordinator.catalog.text(notice.key)).font(.caption).foregroundStyle(palette.foreground)
                 }
-                if coordinator.system.notice == nil, coordinator.system.banner == nil, let status = leftFlankStatusText {
+                if coordinator.visibleNotice == nil, coordinator.system.banner == nil, coordinator.system.firstUnread == nil, !coordinator.discreet, let status = leftFlankStatusText {
                     Text(status)
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.secondaryAccent)
@@ -456,7 +484,7 @@ public struct NotchRootView: View {
 
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
-                if let level = coordinator.system.notice?.percent {
+                if let level = coordinator.visibleNotice?.percent {
                     Text(coordinator.catalog.format("power_level", level)).foregroundStyle(palette.secondaryAccent).font(.caption)
                 }
                 if coordinator.isPinned {

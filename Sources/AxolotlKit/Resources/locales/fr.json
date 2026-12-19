@@ -206,7 +206,7 @@
   "power": "Batterie",
   "power_level": "%d %%",
   "cal_usage": "Axolotl affiche les événements de vos calendriers dans l’encoche.",
-  "media_usage": "Axolotl pilote Musique, Spotify ou les médias de l’onglet actif de Safari.",
+  "media_usage": "Axolotl pilote Musique et Spotify quand tu les sélectionnes.",
   "cat_media": "Lecteur",
   "media_local": "Fichiers",
   "media_music": "Musique",
@@ -362,12 +362,6 @@
   "accent_color": "Couleur",
   "accent_default": "Par défaut",
   "accent_choose": "Personnaliser",
-  "media_safari": "Safari",
-  "safari_auto": "Détecter les médias de l’onglet actif de Safari (JavaScript)",
-  "safari_access": "Safari nécessite Automatisation et « Autoriser JavaScript à partir d’événements Apple » dans ses réglages Développeur.",
-  "safari_hint": "Onglet actif de Safari · Les commandes suivent cet onglet.",
-  "safari_empty": "Lance un média dans l’onglet actif, puis clique sur Safari.",
-  "safari_pip_error": "Si Safari bloque l’incrustation, utilise le menu Page de Safari.",
   "game_pearls_title": "Nacres 2048",
   "game_pearls_subtitle": "Fusionne les perles de même valeur pour atteindre 2048",
   "game_cenote_title": "Cénote",
@@ -395,5 +389,10 @@
   "lan_light": "Tu joues les blancs",
   "lan_dark": "Tu joues les noirs",
   "lan_usage": "Axolotl recherche un autre Mac pour jouer aux dames ou à la bataille navale.",
-  "weather_widgets": "Neige et pluie sur les widgets du bureau et LiveFrame"
+  "weather_widgets": "Neige et pluie sur les widgets du bureau et LiveFrame",
+  "system_auto": "Suivre la lecture de macOS, dont Safari et YouTube",
+  "system_failure": "Commande ou lecture système indisponible.",
+  "system_hint": "Lance une lecture dans Safari ou une application multimédia.",
+  "media_system": "Système",
+  "caption_bg": "Opacité du fond des paroles"
 }

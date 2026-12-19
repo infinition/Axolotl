@@ -2,7 +2,7 @@ import AppKit
 import AxolotlModules
 
 enum MusicSource: String, CaseIterable {
-    case local, music, spotify, safari
+    case local, music, spotify, system
 
     var notification: Notification.Name {
         Notification.Name(self == .music ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged")
@@ -12,8 +12,7 @@ enum MusicSource: String, CaseIterable {
         switch self {
         case .music: "com.apple.Music"
         case .spotify: "com.spotify.client"
-        case .safari: "com.apple.Safari"
-        case .local: ""
+        case .system, .local: ""
         }
     }
 }
@@ -27,58 +26,18 @@ struct RemoteTrack: Decodable {
     let playing: Bool
     let artwork: String?
     let lyrics: String?
-    let video: Bool?
-    let pip: Bool?
-    let rate: Double?
 }
 
 enum PlaybackAction {
-    case read, toggle, next, previous, seek(Double), pip
+    case read, toggle, next, previous, seek(Double)
 }
 
-enum SafariError: Error { case noMedia }
-
 actor ExternalMusic {
-    private func safari(_ action: PlaybackAction) throws -> RemoteTrack {
-        let command: SafariMedia.Command = switch action {
-        case .read: .read
-        case .toggle: .toggle
-        case .seek(let value): .seek(value)
-        case .next: .next
-        case .previous: .previous
-        case .pip: .pip
-        }
-        let script = """
-        on run argv
-            if application id "com.apple.Safari" is not running then return ""
-            tell application id "com.apple.Safari"
-                if (count windows) = 0 then return ""
-                with timeout of 4 seconds
-                    return do JavaScript (item 1 of argv) in current tab of first window
-                end timeout
-            end tell
-        end run
-        """
-        let data = try execute(["-e", script, SafariMedia.script(command)])
-        guard data.count > 1 else { throw SafariError.noMedia }
-        return try JSONDecoder().decode(RemoteTrack.self, from: data)
-    }
-
     func read(_ source: MusicSource, action: PlaybackAction) async throws -> RemoteTrack {
-        guard source != .local else { throw URLError(.unsupportedURL) }
+        guard source == .music || source == .spotify else { throw URLError(.unsupportedURL) }
         try Task.checkCancellation()
-        if source == .safari {
-            let result = try safari(action)
-            switch action {
-            case .read, .seek: return result
-            default:
-                if case .pip = action { try await Task.sleep(for: .milliseconds(850)) }
-                else { try await Task.sleep(for: .milliseconds(350)) }
-                return try safari(.read)
-            }
-        }
         let command = switch action {
-        case .read, .pip: ""
+        case .read: ""
         case .toggle: "app.playpause()"
         case .next: "app.nextTrack()"
         case .previous: "app.previousTrack()"
@@ -104,11 +63,6 @@ actor ExternalMusic {
     }
 
     func cover(_ source: MusicSource, track: RemoteTrack) async throws -> Data? {
-        if source == .safari, let path = track.artwork, let url = URL(string: path),
-           url.scheme == "https", url.host == "i.ytimg.com", url.port == nil,
-           url.user == nil, url.password == nil, url.path.hasPrefix("/vi") {
-            return try await URLSession.shared.data(from: url).0
-        }
         if source == .spotify, let path = track.artwork, let url = URL(string: path),
            url.scheme == "https", url.host == "i.scdn.co" || url.host == "image-cdn-ak.spotifycdn.com" {
             return try await URLSession.shared.data(from: url).0

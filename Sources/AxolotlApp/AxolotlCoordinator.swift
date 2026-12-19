@@ -140,8 +140,9 @@ public final class AxolotlCoordinator: ObservableObject {
         return list
     }
 
-    @Published var discreet = false {
+    @Published var discreet = UserDefaults.standard.bool(forKey: "appearance.discreet") {
         didSet {
+            UserDefaults.standard.set(discreet, forKey: "appearance.discreet")
             if discreet { collapse(force: true) }
             syncWindowGeometry()
         }
@@ -166,8 +167,13 @@ public final class AxolotlCoordinator: ObservableObject {
         !discreet && media.hasTrack && media.showTrack && (!media.playing || media.captionCount == 0)
     }
 
+    var visibleNotice: NotchNotice? {
+        guard let notice = system.notice, !discreet || notice.percent != nil else { return nil }
+        return notice
+    }
+
     var hasCompactStatus: Bool {
-        system.notice != nil || (!discreet && (system.banner != nil || system.firstUnread != nil)) ||
+        visibleNotice != nil || (!discreet && (system.banner != nil || system.firstUnread != nil)) ||
             (media.hasTrack && (activity.end != nil || activity.paused != nil || activity.done))
     }
 
@@ -182,10 +188,11 @@ public final class AxolotlCoordinator: ObservableObject {
         switch effective {
         case .collapsed, .peeking:
             let captions = !discreet && media.playing ? media.captionCount : 0
-            let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack || media.problem == "safari_pip_error" ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
+            let hoverRow = effective == .peeking && !discreet && media.hasTrack ? 1 : 0
+            let rows = CGFloat(hoverRow + (hasCompactStatus ? 1 : 0) + (showTrack ? 1 : 0) + (discreet || upcoming.item == nil ? 0 : 1))
             let padding = rows > 0 || captions > 0 ? 6.0 : 0.0
             let extraHeight = rows * 22 + CGFloat(captions * 18) + padding
-            let sideSpace: CGFloat = media.safariVideo ? 252 : media.hasTrack || visibleCategories.contains(.tools) ? 202 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
+            let sideSpace: CGFloat = media.hasTrack || visibleCategories.contains(.tools) ? 202 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
             let peek: CGFloat = effective == .peeking ? 8 : 0
             return CGSize(width: max(extraHeight > 0 ? 414 : 0, metrics.closedWidth + sideSpace) + peek,
                           height: metrics.closedHeight + extraHeight + peek)
@@ -346,6 +353,7 @@ public final class AxolotlCoordinator: ObservableObject {
                 self.syncWindowGeometry()
             }.store(in: &observations)
         activity.objectWillChange.merge(with: shelfStore.objectWillChange, media.objectWillChange, agents.objectWillChange)
+            .throttle(for: .milliseconds(50), scheduler: RunLoop.main, latest: true)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()

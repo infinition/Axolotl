@@ -116,11 +116,18 @@ public struct SettingsView: View {
                         title: coordinator.catalog.text("media_auto"),
                         isOn: Binding(get: { coordinator.media.detect }, set: { coordinator.media.detect = $0 }))
                     toggleRow(
-                        title: coordinator.catalog.text("safari_auto"),
-                        isOn: Binding(get: { coordinator.media.detectSafari }, set: { coordinator.media.detectSafari = $0 }))
+                        title: coordinator.catalog.text("system_auto"),
+                        isOn: Binding(get: { coordinator.media.detectSystem }, set: { coordinator.media.detectSystem = $0 }))
                     toggleRow(
                         title: coordinator.catalog.text("lyrics_auto_setting"),
                         isOn: Binding(get: { coordinator.media.automaticLyrics }, set: { coordinator.media.automaticLyrics = $0 }))
+                    HStack {
+                        Text(coordinator.catalog.text("caption_bg"))
+                        Spacer()
+                        Slider(value: Binding(get: { coordinator.media.backdrop }, set: { coordinator.media.backdrop = $0 }), in: 0...1)
+                            .frame(width: 135)
+                        Text(coordinator.media.backdrop, format: .percent.precision(.fractionLength(0))).monospacedDigit().frame(width: 42)
+                    }.font(.caption)
                     toggleRow(
                         title: coordinator.catalog.text("media_title"),
                         isOn: Binding(get: { coordinator.media.showTrack }, set: { coordinator.media.showTrack = $0 }))
