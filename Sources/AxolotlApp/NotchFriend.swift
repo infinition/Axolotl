@@ -7,6 +7,7 @@ struct NotchFriend: View {
     let waiting: Bool
     let pulse: HaloPulseKind
     let token: UUID
+    let accent: AccentColor?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var gaze = CGPoint.zero
     @State private var petting = false
@@ -26,10 +27,10 @@ struct NotchFriend: View {
                 context.scaleBy(x: scale, y: scale)
                 context.translateBy(x: 0, y: 1 + (moving ? beat * (happy ? 4 : 2) : 3))
                 context.rotate(by: .degrees(music && !reduced ? 6 * beat : 0))
-                let rose = Color(red: 1, green: 0.32, blue: 0.55)
-                let coral = Color(red: 1, green: 0.59, blue: 0.7)
+                let rose = accent?.color() ?? Color(red: 1, green: 0.32, blue: 0.55)
+                let coral = accent?.color(lighten: 0.45) ?? Color(red: 1, green: 0.59, blue: 0.7)
                 let ink = Color(red: 0.19, green: 0.055, blue: 0.15)
-                let skin = Color(red: 1, green: 0.79, blue: 0.82)
+                let skin = accent?.color(lighten: 0.76) ?? Color(red: 1, green: 0.79, blue: 0.82)
                 func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
                     Path(ellipseIn: CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h))
                 }
@@ -82,7 +83,7 @@ struct NotchFriend: View {
                 }
             }
         }
-        .foregroundStyle(waiting ? Color.orange : Color.pink)
+        .foregroundStyle(waiting ? Color.orange : (accent?.color() ?? Color.pink))
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             switch phase {

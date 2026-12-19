@@ -124,13 +124,13 @@ struct TodayView: View {
         let current = calendar.isDate(day, equalTo: date, toGranularity: .month)
         return Button { date = day } label: {
             ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 9).fill(selected ? palette.accent : .clear)
+                RoundedRectangle(cornerRadius: 9).fill(selected ? palette.accentFill : .clear)
                 RoundedRectangle(cornerRadius: 9).stroke(palette.accent)
                     .opacity(calendar.isDateInToday(day) ? 1 : 0)
                 Text(day, format: .dateTime.day())
-                    .foregroundStyle(selected ? .black : (current ? palette.foreground : palette.muted.opacity(0.6)))
+                    .foregroundStyle(selected ? palette.onAccent : (current ? palette.foreground : palette.muted.opacity(0.6)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Circle().fill(selected ? .black : palette.secondaryAccent)
+                Circle().fill(selected ? palette.onAccent : palette.secondaryAccent)
                     .frame(width: 4, height: 4).padding(.bottom, 2)
                     .opacity(daysWithEvents.contains(day) ? 1 : 0)
             }
@@ -363,7 +363,7 @@ struct TodayView: View {
                     }
                 } label: {
                     Text(catalog.text("cal_save"))
-                        .foregroundStyle(.black).padding(7).background(palette.accent, in: Capsule())
+                        .foregroundStyle(palette.onAccent).padding(7).background(palette.accentFill, in: Capsule())
                 }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }.disabled(saving).colorScheme(.dark)

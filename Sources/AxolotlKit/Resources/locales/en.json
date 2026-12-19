@@ -358,5 +358,8 @@
   "lyrics_auto": "Auto LRCLIB",
   "lyrics_auto_setting": "Automatic lyrics via LRCLIB (sends title and artist)",
   "book_height": "Fit height between notch and Dock",
-  "book_restore": "Restore previous size"
+  "book_restore": "Restore previous size",
+  "accent_color": "Accent",
+  "accent_default": "Default",
+  "accent_choose": "Custom"
 }

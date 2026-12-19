@@ -105,10 +105,10 @@ public struct ToolsHubView: View {
         } label: {
             Label(title, systemImage: icon)
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(selectedTab == tab ? .black : palette.foreground.opacity(0.85))
+                .foregroundStyle(selectedTab == tab ? palette.onAccent : palette.foreground.opacity(0.85))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(selectedTab == tab ? palette.accent : palette.elevated, in: Capsule())
+                .background(selectedTab == tab ? palette.accentFill : palette.elevated, in: Capsule())
         }
         .buttonStyle(.plain)
     }

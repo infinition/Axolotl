@@ -59,8 +59,8 @@ struct PlayerView: View {
                     } label: {
                         Text(catalog.text("media_" + source.rawValue))
                             .padding(.horizontal, 11).padding(.vertical, 6)
-                            .foregroundStyle(active ? .black : palette.foreground)
-                            .background(active ? palette.accent : palette.elevated, in: Capsule())
+                            .foregroundStyle(active ? palette.onAccent : palette.foreground)
+                            .background(active ? palette.accentFill : palette.elevated, in: Capsule())
                     }
                 }
                 Spacer()
@@ -96,8 +96,8 @@ struct PlayerView: View {
                                     Text(catalog.text("lyrics_lines_\(count)"))
                                         .lineLimit(1)
                                         .padding(.horizontal, 8).padding(.vertical, 5)
-                                        .foregroundStyle(media.lines == count ? .black : palette.foreground)
-                                        .background(media.lines == count ? palette.accent : palette.elevated, in: Capsule())
+                                        .foregroundStyle(media.lines == count ? palette.onAccent : palette.foreground)
+                                        .background(media.lines == count ? palette.accentFill : palette.elevated, in: Capsule())
                                 }
                             }
                         }

@@ -11,7 +11,7 @@ public struct NotchRootView: View {
     @State private var isDropHovering = false
 
     private var palette: AxolotlPalette {
-        coordinator.preferences.theme.palette
+        coordinator.preferences.theme.palette.customized(coordinator.accent)
     }
 
     private var effectiveState: NotchExpansionState {
@@ -155,7 +155,7 @@ public struct NotchRootView: View {
 
     private var friend: some View {
         NotchFriend(awake: effectiveState != .collapsed, music: coordinator.media.playing,
-                    waiting: needsAttention, pulse: coordinator.haloKind, token: coordinator.haloToken)
+                    waiting: needsAttention, pulse: coordinator.haloKind, token: coordinator.haloToken, accent: coordinator.accent)
             .frame(width: 42, height: 27)
             .accessibilityLabel(coordinator.catalog.text("app_name"))
     }
@@ -496,10 +496,10 @@ public struct NotchRootView: View {
                                 .lineLimit(1)
                             }
                         }
-                        .foregroundStyle(selected ? .black : palette.foreground.opacity(0.84))
+                        .foregroundStyle(selected ? palette.onAccent : palette.foreground.opacity(0.84))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 5.5)
-                        .background(selected ? palette.accent : palette.elevated, in: Capsule())
+                        .background(selected ? palette.accentFill : palette.elevated, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(coordinator.catalog.text(category.titleKey))

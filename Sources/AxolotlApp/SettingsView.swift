@@ -38,12 +38,12 @@ public struct SettingsView: View {
                             Text(coordinator.catalog.text(theme.localizationKey))
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(
-                                    coordinator.preferences.theme == theme ? .black : palette.foreground
+                                    coordinator.preferences.theme == theme ? palette.onAccent : palette.foreground
                                 )
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(
-                                    coordinator.preferences.theme == theme ? palette.accent : palette.elevated,
+                                    coordinator.preferences.theme == theme ? palette.accentFill : palette.elevated,
                                     in: Capsule()
                                 )
                         }
@@ -51,6 +51,22 @@ public struct SettingsView: View {
                     }
                     Spacer()
                 }
+
+                HStack(spacing: 8) {
+                    Text(coordinator.catalog.text("accent_color"))
+                        .foregroundStyle(palette.muted).frame(width: 82, alignment: .leading)
+                    ForEach([0xF57A9E, 0xFFA85F, 0xFFE380, 0x62E0B8, 0x62CEFF, 0xADA1FF], id: \.self) { rgb in
+                        Button { coordinator.accent = AccentColor(rgb: rgb) } label: {
+                            Circle().fill(AccentColor(rgb: rgb).color()).frame(width: 17, height: 17)
+                                .overlay(Circle().stroke(.white, lineWidth: coordinator.accent?.rgb == rgb ? 2 : 0))
+                        }.buttonStyle(.plain).accessibilityLabel(String(format: "#%06X", rgb))
+                    }
+                    ColorPicker(coordinator.catalog.text("accent_choose"), selection: Binding(
+                        get: { palette.accentFill }, set: { coordinator.accent = AccentColor($0) }), supportsOpacity: false)
+                    Spacer()
+                    Button(coordinator.catalog.text("accent_default")) { coordinator.accent = nil }
+                        .buttonStyle(.plain).foregroundStyle(palette.secondaryAccent)
+                }.font(.system(size: 10.5, weight: .semibold))
 
                 HStack(spacing: 8) {
                     Text(coordinator.catalog.text("settings_modules"))

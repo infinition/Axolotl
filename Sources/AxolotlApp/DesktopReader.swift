@@ -177,6 +177,7 @@ private struct BookPages: NSViewRepresentable {
 }
 
 private struct ReaderPane: View {
+    @AppStorage("appearance.rgb") private var accent: Int?
     @ObservedObject var state: ReadingState
     let title: String
     let catalog: LocalizationCatalog
@@ -226,7 +227,7 @@ private struct ReaderPane: View {
             .controlSize(.small).padding(.horizontal, 15).frame(maxWidth: 520, minHeight: 36)
             .background(.black.opacity(0.86), in: Capsule())
         }
-        .padding(8).foregroundStyle(.white).tint(.pink)
+        .padding(8).foregroundStyle(.white).tint(accent.map { AccentColor(rgb: $0).color() } ?? .pink)
         .environment(\.locale, catalog.language.locale)
     }
 

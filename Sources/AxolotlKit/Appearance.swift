@@ -57,6 +57,8 @@ public struct AxolotlPalette: Sendable {
     public let foreground: Color
     public let muted: Color
     public let accent: Color
+    public fileprivate(set) var accentFill: Color
+    public fileprivate(set) var onAccent: Color = .black
     public let secondaryAccent: Color
     public let border: Color
 
@@ -74,6 +76,7 @@ public struct AxolotlPalette: Sendable {
         self.foreground = foreground
         self.muted = muted
         self.accent = accent
+        self.accentFill = accent
         self.secondaryAccent = secondaryAccent
         self.border = border
     }
@@ -96,5 +99,43 @@ public enum HaloPulseKind: Equatable, Sendable {
         case .success: Color(red: 0.42, green: 0.90, blue: 0.58)
         case .alert: Color(red: 0.98, green: 0.42, blue: 0.38)
         }
+    }
+}
+
+public struct AccentColor: Equatable, Sendable {
+    public let rgb: Int
+
+    public init(rgb: Int) { self.rgb = rgb & 0xFFFFFF }
+
+    public init(_ color: Color) {
+        let c = NSColor(color).usingColorSpace(.sRGB) ?? .white
+        func byte(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        rgb = byte(c.redComponent) << 16 | byte(c.greenComponent) << 8 | byte(c.blueComponent)
+    }
+
+    private var red: Double { Double(rgb >> 16) / 255 }
+    private var green: Double { Double((rgb >> 8) & 255) / 255 }
+    private var blue: Double { Double(rgb & 255) / 255 }
+
+    public func color(lighten amount: Double = 0) -> Color {
+        func tint(_ component: Double) -> Double { component + (1 - component) * amount }
+        return Color(.sRGB, red: tint(red), green: tint(green), blue: tint(blue))
+    }
+
+    public var needsLightText: Bool {
+        func linear(_ n: Double) -> Double { n <= 0.04045 ? n / 12.92 : pow((n + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue) < 0.179
+    }
+}
+
+public extension AxolotlPalette {
+    func customized(_ choice: AccentColor?) -> Self {
+        guard let choice else { return self }
+        var result = Self(surface: surface, elevated: elevated, foreground: foreground, muted: muted,
+                          accent: choice.color(lighten: choice.needsLightText ? 0.52 : 0),
+                          secondaryAccent: secondaryAccent, border: border)
+        result.accentFill = choice.color()
+        result.onAccent = choice.needsLightText ? .white : .black
+        return result
     }
 }

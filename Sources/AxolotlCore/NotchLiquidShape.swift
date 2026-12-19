@@ -198,7 +198,7 @@ public struct NotchHaloOverlay: View {
     }
 
     private var activeColor: Color {
-        pulseKind == .idle ? accentColor : pulseKind.color
+        pulseKind == .idle || pulseKind == .switchCategory ? accentColor : pulseKind.color
     }
 
     private func triggerRipple() {

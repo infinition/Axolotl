@@ -34,6 +34,10 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var swipeSkew: CGFloat = 0
 
     let library = BookLibrary()
+    @Published var accent = (UserDefaults.standard.object(forKey: "appearance.rgb") as? Int).map(AccentColor.init(rgb:)) {
+        didSet { UserDefaults.standard.set(accent?.rgb, forKey: "appearance.rgb") }
+    }
+
     let terminal = TerminalWorkspace()
     @Published var toolTab = ActiveToolTab.shortcuts {
         didSet {
@@ -454,7 +458,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func collapse(force: Bool = false) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
-        if !force && (NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0 is NSOpenPanel && $0.isVisible })) { return }
+        if !force && (NSApp.modalWindow != nil || NSColorPanel.sharedColorPanelExists && NSColorPanel.shared.isVisible || NSApp.windows.contains(where: { $0 is NSOpenPanel && $0.isVisible })) { return }
         if isPinned && !force { return }
         if !force && windowController.isCursorInsidePanel() { return }
         if force {

@@ -1,8 +1,16 @@
 import AxolotlModules
 import AxolotlCore
+import AxolotlKit
 import XCTest
 
 final class ToolsTests: XCTestCase {
+    func testCustomAccentKeepsDarkButtonsReadable() {
+        let dark = AccentColor(rgb: 0x002040)
+        XCTAssertTrue(dark.needsLightText)
+        XCTAssertEqual(AccentColor(dark.color()), dark)
+        XCTAssertFalse(AccentColor(rgb: 0xFFFF00).needsLightText)
+    }
+
     func testOpeningMessagesClearsOnlyItsBadgeUntilNewActivity() {
         var tracker = BadgeTracker()
         let badges = ["Messages": "4", "Mail": "1"]
