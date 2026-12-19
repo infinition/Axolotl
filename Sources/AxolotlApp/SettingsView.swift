@@ -96,6 +96,18 @@ public struct SettingsView: View {
                     toggleRow(
                         title: coordinator.catalog.text("friend_setting"), isOn: $coordinator.friendVisible)
                     toggleRow(
+                        title: coordinator.catalog.text("media_auto"),
+                        isOn: Binding(get: { coordinator.media.detect }, set: { coordinator.media.detect = $0 }))
+                    toggleRow(
+                        title: coordinator.catalog.text("media_title"),
+                        isOn: Binding(get: { coordinator.media.showTrack }, set: { coordinator.media.showTrack = $0 }))
+                    toggleRow(
+                        title: coordinator.catalog.text("cal_privacy"),
+                        isOn: Binding(get: { coordinator.upcoming.titles }, set: { coordinator.upcoming.titles = $0 }))
+                    toggleRow(
+                        title: coordinator.catalog.text("cal_live"),
+                        isOn: Binding(get: { coordinator.upcoming.visible }, set: { coordinator.upcoming.visible = $0 }))
+                    toggleRow(
                         title: coordinator.catalog.text("hud_setting"),
                         isOn: Binding(
                             get: { coordinator.system.soundHUD }, set: { coordinator.system.soundHUD = $0 }))

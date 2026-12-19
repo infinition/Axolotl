@@ -24,6 +24,34 @@ final class MediaStore: ObservableObject {
     }
     @Published var showLyrics = false
 
+    @Published var showTrack = !UserDefaults.standard.bool(forKey: "media.hideTitle") {
+        didSet { UserDefaults.standard.set(!showTrack, forKey: "media.hideTitle") }
+    }
+    @Published var detect = UserDefaults.standard.bool(forKey: "media.automatic") {
+        didSet {
+            UserDefaults.standard.set(detect, forKey: "media.automatic")
+            configureDetection()
+        }
+    }
+    var detectionEnabled = false { didSet { configureDetection() } }
+    private var detectionObservers = Set<AnyCancellable>()
+
+    private func configureDetection() {
+        detectionObservers.removeAll()
+        guard detectionEnabled, detect else { return }
+        for client in [MusicSource.music, .spotify] {
+            DistributedNotificationCenter.default().publisher(for: client.notification)
+                .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
+                .sink { [weak self] note in
+                    guard let self, self.source != client, self.queue.isEmpty,
+                          (note.userInfo?["Player State"] as? String)?.lowercased() == "playing",
+                          !NSRunningApplication.runningApplications(withBundleIdentifier: client.bundleID).isEmpty
+                    else { return }
+                    self.connect(client)
+                }.store(in: &detectionObservers)
+        }
+    }
+
     let player = AVPlayer()
     private let remote = ExternalMusic()
     private var start: Date = .now
@@ -185,8 +213,7 @@ final class MediaStore: ObservableObject {
         stop()
         source = newSource
         guard source != .local else { return }
-        let name = source == .music ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged"
-        DistributedNotificationCenter.default().publisher(for: Notification.Name(name))
+        DistributedNotificationCenter.default().publisher(for: source.notification)
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.updateRemote(.read) }
             .store(in: &sourceObservers)

@@ -40,6 +40,7 @@ public final class AxolotlCoordinator: ObservableObject {
         }
     }
     let agents = AgentActivity()
+    let upcoming = UpcomingStore()
     let media = MediaStore()
     let activity = LiveActivityStore()
     private var observations = Set<AnyCancellable>()
@@ -116,6 +117,16 @@ public final class AxolotlCoordinator: ObservableObject {
         return list
     }
 
+    var showTrack: Bool {
+        media.hasTrack && media.showTrack && (!media.playing || media.captionCount == 0)
+    }
+
+    var hasCompactStatus: Bool {
+        system.notice != nil || system.firstUnread != nil ||
+            (visibleCategories.contains(.tools) && agents.priority?.state == .waiting) ||
+            (media.hasTrack && (activity.end != nil || activity.paused != nil || activity.done))
+    }
+
     public func contentSize(for metrics: NotchScreenMetrics, state: NotchExpansionState? = nil) -> CGSize {
         let design = designSize(for: metrics, state: state)
         return metrics.fittedSize(design)
@@ -125,23 +136,15 @@ public final class AxolotlCoordinator: ObservableObject {
         let effective = state ?? expansionState
         let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
         switch effective {
-        case .collapsed:
-            if media.captionCount > 0 && media.playing {
-                return CGSize(width: min(metrics.screenFrame.width, max(414, metrics.closedWidth + 178)),
-                              height: metrics.closedHeight + CGFloat(media.captionCount * 18 + 7))
-            }
-            let hasLiveBadge = friendVisible || system.notice != nil || system.firstUnread != nil || agents.priority != nil || media.hasTrack || activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
-            let extraWidth: CGFloat = hasLiveBadge ? 178 : 0
-            return CGSize(
-                width: metrics.closedWidth + extraWidth,
-                height: metrics.closedHeight
-            )
-        case .peeking:
-            // Magnetic swell around the hardware notch as cursor approaches
-            return CGSize(
-                width: metrics.closedWidth + 186,
-                height: metrics.closedHeight + 12
-            )
+        case .collapsed, .peeking:
+            let captions = media.playing ? media.captionCount : 0
+            let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
+            let padding = rows > 0 || captions > 0 ? 6.0 : 0.0
+            let extraHeight = rows * 22 + CGFloat(captions * 18) + padding
+            let sideSpace: CGFloat = media.hasTrack ? 194 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
+            let peek: CGFloat = effective == .peeking ? 8 : 0
+            return CGSize(width: max(extraHeight > 0 ? 414 : 0, metrics.closedWidth + sideSpace) + peek,
+                          height: metrics.closedHeight + extraHeight + peek)
         case .expanded:
             let topClearance = notchBand + 6
             let width = Self.standardExpandedWidth
@@ -159,7 +162,9 @@ public final class AxolotlCoordinator: ObservableObject {
                 return CGSize(width: width, height: 394 + topClearance)
             case .settings:
                 return CGSize(width: width, height: 463 + topClearance)
-            case .today, .tools:
+            case .today:
+                return CGSize(width: width, height: 422 + topClearance)
+            case .tools:
                 return CGSize(width: width, height: 360 + topClearance)
             case .shelf:
                 return CGSize(width: width, height: 282 + topClearance)
@@ -249,9 +254,15 @@ public final class AxolotlCoordinator: ObservableObject {
     public func start() {
         activity.start()
         system.start()
+        upcoming.enabled = visibleCategories.contains(.today)
+        media.detectionEnabled = visibleCategories.contains(.media)
+        upcoming.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.objectWillChange.send()
+            self?.syncCompactWindows()
+        }.store(in: &observations)
         system.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
             self?.objectWillChange.send()
-            if self?.expansionState != .expanded { self?.syncWindowGeometry() }
+            self?.syncCompactWindows()
         }.store(in: &observations)
         activity.$done.filter { $0 }.sink { [weak self] _ in
             self?.system.show(NotchNotice(symbol: "timer", key: "focus_done"))
@@ -269,7 +280,7 @@ public final class AxolotlCoordinator: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
-                if self?.expansionState != .expanded { self?.syncWindowGeometry() }
+                self?.syncCompactWindows()
             }.store(in: &observations)
         windowController.onDisplaysChanged = { [weak self] infos in
             self?.handleDisplaysChanged(infos)
@@ -536,6 +547,8 @@ public final class AxolotlCoordinator: ObservableObject {
         } else {
             preferences.enabledCategories.insert(category, at: 0)
         }
+        upcoming.enabled = visibleCategories.contains(.today)
+        media.detectionEnabled = visibleCategories.contains(.media)
         persistPreferences()
         syncWindowGeometry()
     }
@@ -548,6 +561,14 @@ public final class AxolotlCoordinator: ObservableObject {
         guard preferences.enableHalo else { return }
         haloKind = kind
         haloToken = UUID()
+    }
+
+    private func syncCompactWindows() {
+        for (id, state) in displayStates where expansionState(for: id) != .expanded {
+            let mode = expansionState(for: id)
+            windowController.updatePanel(displayID: id, contentSize: contentSize(for: state.metrics, state: mode),
+                                         state: mode, requestKeyFocus: false)
+        }
     }
 
     public func syncWindowGeometry() {

@@ -123,8 +123,22 @@ public struct NotchRootView: View {
             if !isExpanded {
                 VStack(spacing: 0) {
                     collapsedOrPeekingContent.frame(height: display.metrics.closedHeight)
-                    if effectiveState == .collapsed && coordinator.media.playing && coordinator.media.captionCount > 0 {
+                    if coordinator.showTrack {
+                        Button { coordinator.expand(to: .media, on: display.id) } label: {
+                            HStack(spacing: 6) {
+                                Text(coordinator.media.title).foregroundStyle(palette.foreground)
+                                if !coordinator.media.artist.isEmpty {
+                                    Text(coordinator.media.artist).foregroundStyle(palette.muted)
+                                }
+                            }.lineLimit(1).padding(.horizontal, 18)
+                        }.buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).frame(height: 22)
+                    }
+                    if coordinator.media.playing && coordinator.media.captionCount > 0 {
                         CaptionView(media: coordinator.media)
+                    }
+                    if coordinator.hasCompactStatus { compactStatus.frame(height: 22) }
+                    if let event = coordinator.upcoming.item {
+                        meetingRow(event).frame(height: 22)
                     }
                 }
                 .transition(.opacity)
@@ -153,9 +167,9 @@ public struct NotchRootView: View {
     private var collapsedOrPeekingContent: some View {
         HStack(spacing: 4) {
             if coordinator.friendVisible { friend }
-            if coordinator.media.hasTrack && coordinator.system.notice == nil {
+            if coordinator.media.hasTrack {
                 Button { coordinator.expand(to: .media, on: display.id) } label: {
-                    CoverView(media: coordinator.media, size: 21)
+                    CoverView(media: coordinator.media, size: min(display.metrics.closedHeight - 5, 28))
                 }
             } else if let notice = coordinator.system.notice {
                 Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
@@ -170,33 +184,10 @@ public struct NotchRootView: View {
                     .lineLimit(1).frame(maxWidth: 140)
                 Spacer(minLength: 0)
             }
-            if let notice = coordinator.system.notice {
-                VStack(spacing: 3) {
-                    if let level = notice.percent {
-                        Text(coordinator.catalog.format("power_level", level))
-                        ProgressView(value: Double(level), total: 100).tint(palette.secondaryAccent)
-                            .controlSize(.mini)
-                    } else { Text(coordinator.catalog.text(notice.key)).minimumScaleFactor(0.7).lineLimit(1) }
-                }.frame(width: 66)
-            } else if needsAttention {
-                Button { coordinator.openTool(.agents, displayID: display.id) } label: {
-                    Label(coordinator.catalog.text("agent_waiting"), systemImage: "cpu")
-                        .foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.8).frame(width: 70)
-                }
+            if coordinator.media.hasTrack {
+                CompactPlayback(media: coordinator.media, palette: palette, catalog: coordinator.catalog)
             } else if coordinator.activity.end != nil || coordinator.activity.paused != nil || coordinator.activity.done {
-                Button { coordinator.expand(to: .today, on: display.id) } label: {
-                    ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog).frame(width: 54)
-                }
-            } else if let id = coordinator.system.firstUnread {
-                Button { openApp(id) } label: {
-                    Label(coordinator.system.unread[id] ?? "", systemImage: "bubble.left.fill")
-                        .foregroundStyle(palette.secondaryAccent)
-                }
-            } else if coordinator.media.hasTrack {
-                Button { coordinator.media.perform(.toggle) } label: {
-                    Image(systemName: coordinator.media.playing ? "pause.fill" : "play.fill")
-                        .foregroundStyle(palette.accent).frame(width: 28, height: 26)
-                }
+                timerLink
             } else if !coordinator.shelfStore.items.isEmpty {
                 Label(coordinator.shelfStore.items.count.formatted(), systemImage: "tray.full.fill")
             } else if coordinator.activity.hasBadge {
@@ -214,6 +205,65 @@ public struct NotchRootView: View {
         .onTapGesture {
             coordinator.expand(to: coordinator.activeCategory, on: display.id)
         }
+    }
+
+    private var timerLink: some View {
+        Button { coordinator.expand(to: .today, on: display.id) } label: {
+            ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog).frame(width: 54)
+        }
+    }
+
+    private var compactStatus: some View {
+        HStack(spacing: 12) {
+            if let notice = coordinator.system.notice {
+                Label(coordinator.catalog.text(notice.key), systemImage: notice.symbol)
+                if let level = notice.percent {
+                    ProgressView(value: Double(level), total: 100).controlSize(.small)
+                        .tint(palette.secondaryAccent).frame(width: 56)
+                    Text(coordinator.catalog.format("power_level", level))
+                }
+            }
+            if needsAttention {
+                Button { coordinator.openTool(.agents, displayID: display.id) } label: {
+                    Label(coordinator.catalog.text("agent_waiting"), systemImage: "cpu")
+                        .foregroundStyle(.orange)
+                }
+            }
+            if let id = coordinator.system.firstUnread {
+                Button { openApp(id) } label: {
+                    Label(coordinator.system.unread[id] ?? "", systemImage: id == "com.apple.mail" ? "envelope.fill" : "bubble.left.fill")
+                }
+            }
+            if coordinator.media.hasTrack && (coordinator.activity.end != nil || coordinator.activity.paused != nil || coordinator.activity.done) {
+                timerLink
+            }
+        }
+        .buttonStyle(.plain).foregroundStyle(palette.secondaryAccent)
+        .font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+        .padding(.horizontal, 15)
+    }
+
+    private func meetingRow(_ event: AgendaItem) -> some View {
+        HStack(spacing: 9) {
+            Button { coordinator.expand(to: .today, on: display.id) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar").foregroundStyle(event.color)
+                    Text(coordinator.upcoming.titles ? event.title : coordinator.catalog.text("cal_meeting"))
+                        .lineLimit(1)
+                    if event.start > Date() {
+                        Text(event.start, style: .relative).foregroundStyle(palette.accent).fixedSize()
+                    } else { Text(coordinator.catalog.text("cal_current")).foregroundStyle(palette.accent) }
+                }
+            }
+            if let url = event.meeting {
+                Button { NSWorkspace.shared.open(url) } label: {
+                    Label(coordinator.catalog.text("cal_join"), systemImage: "video.fill").foregroundStyle(palette.secondaryAccent)
+                }.help(url.host ?? "")
+            }
+        }
+        .padding(.horizontal, 16)
+        .font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.foreground)
+        .buttonStyle(.plain)
     }
 
     private func openApp(_ id: String) {
@@ -459,7 +509,7 @@ public struct NotchRootView: View {
                 coordinator.collapse(force: true)
             }
         case .today:
-            TodayView(activity: coordinator.activity, catalog: coordinator.catalog, palette: palette)
+            TodayView(activity: coordinator.activity, upcoming: coordinator.upcoming, catalog: coordinator.catalog, palette: palette)
         case .shelf:
             ShelfView(
                 store: coordinator.shelfStore,

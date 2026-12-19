@@ -5,10 +5,11 @@ import SwiftUI
 
 struct TodayView: View {
     @ObservedObject var activity: LiveActivityStore
+    @ObservedObject var upcoming: UpcomingStore
     let catalog: LocalizationCatalog
     let palette: AxolotlPalette
     @State private var date = Date()
-    @State private var reader = AgendaReader()
+    private var reader: AgendaReader { upcoming.reader }
     @State private var events: [AgendaItem] = []
     @State private var access = EKEventStore.authorizationStatus(for: .event)
     @State private var revision = 0

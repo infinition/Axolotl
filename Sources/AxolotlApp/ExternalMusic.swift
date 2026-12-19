@@ -3,6 +3,10 @@ import AppKit
 enum MusicSource: String, CaseIterable {
     case local, music, spotify
 
+    var notification: Notification.Name {
+        Notification.Name(self == .music ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged")
+    }
+
     var bundleID: String {
         switch self {
         case .music: "com.apple.Music"

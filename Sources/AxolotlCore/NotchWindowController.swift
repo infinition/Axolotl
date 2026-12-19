@@ -305,7 +305,7 @@ public final class NotchWindowController {
             }
             return .outside
         }
-        if record.metrics.hoverTriggerRect().contains(mouse) || activeNotchScreenRect(for: record, extraMargin: 0).contains(mouse) {
+        if record.metrics.hoverTriggerRect().contains(mouse) {
             return .insideNotch
         }
         if record.metrics.approachRect().contains(mouse) {
