@@ -1,7 +1,21 @@
 import AxolotlModules
+import AxolotlCore
 import XCTest
 
 final class ToolsTests: XCTestCase {
+    func testOpeningMessagesClearsOnlyItsBadgeUntilNewActivity() {
+        var tracker = BadgeTracker()
+        let badges = ["Messages": "4", "Mail": "1"]
+        XCTAssertEqual(tracker.visible(badges, active: nil), badges)
+        tracker.acknowledge("Messages")
+        XCTAssertEqual(tracker.visible(badges, active: nil), ["Mail": "1"])
+        XCTAssertTrue(tracker.visible(["Messages": "2"], active: nil).isEmpty)
+        XCTAssertEqual(tracker.visible(["Messages": "3"], active: nil), ["Messages": "3"])
+        XCTAssertTrue(tracker.visible(["Messages": "5"], active: "Messages").isEmpty)
+        XCTAssertTrue(tracker.visible([:], active: nil).isEmpty)
+        XCTAssertEqual(tracker.visible(["Messages": "1"], active: nil), ["Messages": "1"])
+    }
+
     func testContextPinsPrecedeGlobalFavoritesWithoutDuplicatesOrStaleEntries() {
         let names = ["A", "B", "C", "D"]
         let result = ShortcutsStore.prioritize(names, pinned: ["D", "C", "X"], favorites: ["B", "C"])

@@ -13,6 +13,7 @@ final class BannerObserver {
     private var observer: AXObserver?
     private var inspectTask: Task<Void, Never>?
     private var pid: pid_t?
+    private var lastBanner: CFHashCode?
     var onBanner: ((BannerKind) -> Void)?
 
     deinit {
@@ -27,6 +28,8 @@ final class BannerObserver {
             withBundleIdentifier: "com.apple.notificationcenterui").first?.processIdentifier : nil
         guard target != pid || observer == nil else { return }
         inspectTask?.cancel()
+        inspectTask = nil
+        lastBanner = nil
         if let observer {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         }
@@ -56,14 +59,18 @@ final class BannerObserver {
         inspectTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
-            let kind = await Task.detached(priority: .utility) { Self.inspect(pid) }.value
+            let match = await Task.detached(priority: .utility) { Self.inspect(pid) }.value
             guard !Task.isCancelled, let self else { return }
             inspectTask = nil
-            if let kind { onBanner?(kind) }
+            guard let match else { lastBanner = nil; return }
+            if lastBanner != match.1 {
+                lastBanner = match.1
+                onBanner?(match.0)
+            }
         }
     }
 
-    private nonisolated static func inspect(_ pid: pid_t) -> BannerKind? {
+    private nonisolated static func inspect(_ pid: pid_t) -> (BannerKind, CFHashCode)? {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.12)
         let deadline = ProcessInfo.processInfo.systemUptime + 0.65
@@ -75,7 +82,8 @@ final class BannerObserver {
         }
         guard let windows: [AXUIElement] = value(root, kAXWindowsAttribute) else { return nil }
         var budget = 60
-        var message = false
+        var message: CFHashCode?
+        var call: CFHashCode?
         func examine(_ node: AXUIElement, depth: Int, insideBanner: Bool) -> Bool {
             guard budget > 0, depth < 10 else { return false }
             budget -= 1
@@ -88,16 +96,16 @@ final class BannerObserver {
                     guard let text: String = value(node, key) else { continue }
                     let name = text.prefix(90).lowercased()
                     if name.hasPrefix("facetime") || name.contains("com.apple.facetime") ||
-                        name.hasPrefix("incoming call") || name.hasPrefix("appel entrant") { return true }
+                        name.hasPrefix("incoming call") || name.hasPrefix("appel entrant") { call = CFHash(node); return true }
                     if name == "messages" || name.hasPrefix("messages,") || name.hasPrefix("messages:") ||
-                        name.contains("com.apple.mobilesms") || name == "imessage" { message = true }
+                        name.contains("com.apple.mobilesms") || name == "imessage" { message = CFHash(node) }
                 }
             }
             let children: [AXUIElement] = value(node, kAXChildrenAttribute) ?? []
             for child in children.prefix(20) where examine(child, depth: depth + 1, insideBanner: banner) { return true }
             return false
         }
-        for window in windows.prefix(6) where examine(window, depth: 0, insideBanner: false) { return .call }
-        return message ? .message : nil
+        for window in windows.prefix(6) where examine(window, depth: 0, insideBanner: false) { return (.call, call ?? CFHash(window)) }
+        return message.map { (.message, $0) }
     }
 }

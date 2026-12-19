@@ -286,7 +286,9 @@ public struct NotchRootView: View {
     }
 
     private func openApp(_ id: String) {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.open(url) }
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id), NSWorkspace.shared.open(url) {
+            coordinator.system.acknowledge(id)
+        }
     }
 
     private func directTool(_ tab: ActiveToolTab, icon: String, key: String) -> some View {

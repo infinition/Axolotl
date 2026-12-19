@@ -3,6 +3,7 @@ import AudioToolbox
 import CoreAudio
 import Combine
 import AxolotlKit
+import AxolotlCore
 
 struct NotchNotice: Equatable {
     let symbol: String
@@ -36,6 +37,8 @@ final class SystemIndicators: ObservableObject {
             refreshDock(prompt: banners)
         }
     }
+    private var badgesSeen = BadgeTracker()
+    private var lastBadgeApp: String?
     private let relay = BannerObserver()
     private var clearBanner: Task<Void, Never>?
 
@@ -53,7 +56,8 @@ final class SystemIndicators: ObservableObject {
 
     func start() {
         relay.onBanner = { [weak self] kind in
-            guard let self, self.banners, self.banner != kind else { return }
+            guard let self, self.banners, self.banner != kind,
+                  NSWorkspace.shared.frontmostApplication?.bundleIdentifier != kind.appID else { return }
             self.banner = kind
             self.clearBanner?.cancel()
             self.clearBanner = Task { [weak self] in
@@ -70,10 +74,23 @@ final class SystemIndicators: ObservableObject {
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.refreshDock() }.store(in: &subscriptions)
         center.publisher(for: NSWorkspace.didActivateApplicationNotification)
-            .sink { [weak self] _ in
-                guard let self, self.needsAccess else { return }
-                if AXIsProcessTrusted() { self.refreshDock() }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] note in
+                guard let self else { return }
+                if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                   let id = app.bundleIdentifier, Self.apps.contains(id) {
+                    self.acknowledge(id)
+                    if self.badges { self.scheduleDockRefresh() }
+                }
+                if self.needsAccess && AXIsProcessTrusted() { self.refreshDock() }
             }.store(in: &subscriptions)
+    }
+
+    func acknowledge(_ id: String) {
+        badgesSeen.acknowledge(id)
+        if unread[id] != nil { unread[id] = nil }
+        if banner?.appID == id { clearBanner?.cancel(); banner = nil }
+        if lastBadgeApp == id, notice?.key == "badge_new" { dismiss?.cancel(); notice = nil }
     }
 
     func show(_ notice: NotchNotice) {
@@ -219,11 +236,20 @@ final class SystemIndicators: ObservableObject {
                 values[id] = digits.isEmpty ? "•" : String(digits.prefix(4))
             }
         }
-        if values != unread {
-            if values.contains(where: { unread[$0.key] != $0.value }) {
+        let visible = badgesSeen.visible(values, active: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        if visible != unread {
+            if let app = Self.apps.first(where: { id in
+                guard let value = visible[id] else { return false }
+                guard let previous = unread[id] else { return true }
+                return (Int(value) ?? 0) > (Int(previous) ?? 0)
+            }) {
+                lastBadgeApp = app
                 show(NotchNotice(symbol: "bubble.left.fill", key: "badge_new"))
+            } else if let lastBadgeApp, visible[lastBadgeApp] == nil, notice?.key == "badge_new" {
+                dismiss?.cancel()
+                notice = nil
             }
-            unread = values
+            unread = visible
         }
     }
 
