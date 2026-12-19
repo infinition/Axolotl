@@ -351,5 +351,8 @@
   "book_opacity": "Page opacity",
   "banner_setting": "Relay Messages and FaceTime banners (Accessibility)",
   "banner_message": "Messages",
-  "banner_call": "FaceTime call"
+  "banner_call": "FaceTime call",
+  "shortcut_context": "Pin for %@ · Star for all apps · Return to run",
+  "shortcut_link": "Pin for %@",
+  "shortcut_unlink": "Unpin from %@"
 }

@@ -69,7 +69,7 @@ public struct ToolsHubView: View {
             case .colorPicker: colorPickerBody
             case .shortcuts:
                 shortcutsBody
-                Text(catalog.text("shortcut_pin_hint"))
+                Text(shortcutsStore.context.map { catalog.format("shortcut_context", $0.name) } ?? catalog.text("shortcut_pin_hint"))
                     .font(.caption).foregroundStyle(palette.muted)
             case .terminal: terminal()
             case .camera: camera()
@@ -267,7 +267,7 @@ public struct ToolsHubView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 7)], spacing: 7) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 151), spacing: 7)], spacing: 7) {
                         ForEach(shortcutsStore.filteredShortcuts, id: \.self) { name in
                             HStack(spacing: 5) {
                                 Button {
@@ -279,6 +279,14 @@ public struct ToolsHubView: View {
                                 }
                                 .disabled(shortcutsStore.running)
                                 .help(name)
+                                if let context = shortcutsStore.context {
+                                    let pinned = shortcutsStore.pinned.contains(name)
+                                    Button { shortcutsStore.togglePin(name) } label: {
+                                        Image(systemName: pinned ? "pin.fill" : "pin")
+                                            .foregroundStyle(pinned ? palette.secondaryAccent : palette.muted)
+                                            .frame(width: 19, height: 20)
+                                    }.help(catalog.format(pinned ? "shortcut_unlink" : "shortcut_link", context.name))
+                                }
                                 Button { shortcutsStore.toggleFavorite(name) } label: {
                                     Image(systemName: shortcutsStore.favorites.contains(name) ? "star.fill" : "star")
                                         .foregroundStyle(shortcutsStore.favorites.contains(name) ? palette.accent : palette.muted)

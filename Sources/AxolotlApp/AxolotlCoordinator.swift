@@ -132,7 +132,7 @@ public final class AxolotlCoordinator: ObservableObject {
 
     var quickFavorites: [String] {
         guard !discreet, visibleCategories.contains(.tools), activeCategory != .tools else { return [] }
-        return Array(shortcutsStore.favorites.sorted().prefix(4))
+        return Array(shortcutsStore.quickActions.prefix(4))
     }
 
     func runFavorite(_ name: String) {
@@ -165,7 +165,7 @@ public final class AxolotlCoordinator: ObservableObject {
             let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
             let padding = rows > 0 || captions > 0 ? 6.0 : 0.0
             let extraHeight = rows * 22 + CGFloat(captions * 18) + padding
-            let sideSpace: CGFloat = media.hasTrack ? 194 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
+            let sideSpace: CGFloat = media.hasTrack || visibleCategories.contains(.tools) ? 202 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
             let peek: CGFloat = effective == .peeking ? 8 : 0
             return CGSize(width: max(extraHeight > 0 ? 414 : 0, metrics.closedWidth + sideSpace) + peek,
                           height: metrics.closedHeight + extraHeight + peek)
@@ -280,8 +280,15 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func start() {
-        shortcutsStore.$favorites.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
-            self?.syncWindowGeometry()
+        shortcutsStore.track(NSWorkspace.shared.frontmostApplication)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] event in
+                self?.shortcutsStore.track(event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+            }.store(in: &observations)
+        Publishers.CombineLatest3(shortcutsStore.$favorites, shortcutsStore.$pins, shortcutsStore.$context)
+            .dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            if self?.expansionState == .expanded { self?.syncWindowGeometry() }
             self?.objectWillChange.send()
         }.store(in: &observations)
         activity.start()
@@ -387,6 +394,7 @@ public final class AxolotlCoordinator: ObservableObject {
         guard visibleCategories.contains(.tools) else { return }
         toolTab = tool
         expand(to: .tools, on: displayID)
+        if tool == .shortcuts { syncWindowGeometry(focusShortcuts: true) }
     }
 
     public func toggleExpanded() {
@@ -606,13 +614,13 @@ public final class AxolotlCoordinator: ObservableObject {
         }
     }
 
-    public func syncWindowGeometry() {
+    public func syncWindowGeometry(focusShortcuts: Bool = false) {
         for (id, state) in displayStates {
             let effective = expansionState(for: id)
             let size = contentSize(for: state.metrics, state: effective)
             let needsKeyboard = effective == .expanded && (
                 (activeCategory == .arcade && activeGameID == "hangman") ||
-                (activeCategory == .tools && (toolTab == .terminal))
+                (activeCategory == .tools && (toolTab == .terminal || focusShortcuts))
             )
             windowController.updatePanel(
                 displayID: id,

@@ -11,7 +11,42 @@ public final class ShortcutsStore: ObservableObject {
 
     @Published public private(set) var running = false
     @Published public private(set) var favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites.shortcuts") ?? [])
+    public struct Context: Equatable {
+        public let id: String
+        public let name: String
+    }
+
+    @Published public private(set) var context: Context?
+    @Published public private(set) var pins = UserDefaults.standard.dictionary(forKey: "shortcuts.appPins") as? [String: [String]] ?? [:]
     private var runID = UUID()
+
+    public var pinned: [String] { context.flatMap { pins[$0.id] } ?? [] }
+    public var quickActions: [String] {
+        Self.prioritize(Array(favorites.union(pinned)).sorted(), pinned: pinned, favorites: favorites)
+    }
+
+    public nonisolated static func prioritize(_ names: [String], pinned: [String], favorites: Set<String>) -> [String] {
+        let available = Set(names)
+        let first = Set(pinned)
+        let rest = names.filter { !first.contains($0) }
+        return pinned.filter { available.contains($0) } + rest.filter { favorites.contains($0) } + rest.filter { !favorites.contains($0) }
+    }
+
+    public func track(_ app: NSRunningApplication?) {
+        guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              app.activationPolicy == .regular, let id = app.bundleIdentifier, let name = app.localizedName,
+              context?.id != id else { return }
+        context = Context(id: id, name: name)
+    }
+
+    public func togglePin(_ name: String) {
+        guard let context else { return }
+        var entries = pinned
+        if entries.contains(name) { entries.removeAll { $0 == name } }
+        else { entries.insert(name, at: 0) }
+        pins[context.id] = entries.isEmpty ? nil : entries
+        UserDefaults.standard.set(pins, forKey: "shortcuts.appPins")
+    }
 
     public func toggleFavorite(_ name: String) {
         if !favorites.insert(name).inserted { favorites.remove(name) }
@@ -25,7 +60,7 @@ public final class ShortcutsStore: ObservableObject {
     public var filteredShortcuts: [String] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let items = shortcuts.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
-        return items.filter { favorites.contains($0) } + items.filter { !favorites.contains($0) }
+        return Self.prioritize(items, pinned: pinned, favorites: favorites)
     }
 
     public func loadIfNeeded() {

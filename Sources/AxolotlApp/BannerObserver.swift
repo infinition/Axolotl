@@ -79,9 +79,10 @@ final class BannerObserver {
         func examine(_ node: AXUIElement, depth: Int, insideBanner: Bool) -> Bool {
             guard budget > 0, depth < 10 else { return false }
             budget -= 1
+            let role: String = value(node, kAXRoleAttribute) ?? ""
             let subrole: String = value(node, kAXSubroleAttribute) ?? ""
             let identifier: String = value(node, kAXIdentifierAttribute) ?? ""
-            let banner = insideBanner || subrole.lowercased().contains("banner") || identifier.lowercased().contains("banner")
+            let banner = insideBanner || role.lowercased().contains("banner") || subrole.lowercased().contains("banner") || identifier.lowercased().contains("banner")
             if banner {
                 for key in [kAXIdentifierAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] {
                     guard let text: String = value(node, key) else { continue }

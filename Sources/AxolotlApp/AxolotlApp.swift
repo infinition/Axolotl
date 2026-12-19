@@ -31,7 +31,7 @@ struct AxolotlApp: App {
                 Button(coordinator.catalog.text("tools_terminal")) { coordinator.openTool(.terminal) }
                 Button(coordinator.catalog.text("tools_camera")) { coordinator.openTool(.camera) }
                 Button(coordinator.catalog.text("tools_shortcuts")) { coordinator.openTool(.shortcuts) }
-                ForEach(coordinator.quickFavorites, id: \.self) { name in
+                ForEach(coordinator.discreet ? [] : coordinator.shortcutsStore.quickActions, id: \.self) { name in
                     Button(name) { coordinator.runFavorite(name) }
                 }
             }

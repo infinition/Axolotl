@@ -191,6 +191,14 @@ public struct NotchRootView: View {
                 timerLink
             } else if !coordinator.shelfStore.items.isEmpty {
                 Label(coordinator.shelfStore.items.count.formatted(), systemImage: "tray.full.fill")
+            } else if coordinator.visibleCategories.contains(.tools) {
+                HStack(spacing: 3) {
+                    directTool(.shortcuts, icon: "bolt.horizontal.fill", key: "tools_shortcuts")
+                    directTool(.terminal, icon: "terminal", key: "tools_terminal")
+                    if let battery = coordinator.activity.battery {
+                        Text(coordinator.catalog.format("power_level", battery)).monospacedDigit()
+                    }
+                }
             } else if coordinator.activity.hasBadge {
                 ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog).frame(width: 50)
             } else if effectiveState == .peeking {
@@ -282,12 +290,12 @@ public struct NotchRootView: View {
     }
 
     private func directTool(_ tab: ActiveToolTab, icon: String, key: String) -> some View {
-        let active = coordinator.activeCategory == .tools && coordinator.toolTab == tab
+        let active = isExpanded && coordinator.activeCategory == .tools && coordinator.toolTab == tab
         return Button { coordinator.openTool(tab, displayID: display.id) } label: {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(active ? .black : palette.secondaryAccent)
-                .frame(width: 26, height: 25)
+                .frame(width: isExpanded ? 26 : 22, height: isExpanded ? 25 : min(22, display.metrics.closedHeight - 3))
                 .background(active ? palette.secondaryAccent : palette.elevated, in: RoundedRectangle(cornerRadius: 8))
         }.buttonStyle(.plain).help(coordinator.catalog.text(key)).accessibilityLabel(coordinator.catalog.text(key))
     }
@@ -302,7 +310,7 @@ public struct NotchRootView: View {
                 Button(coordinator.catalog.text("color_pick_button")) {
                     coordinator.colorStore.sample { coordinator.pulse(.success) }
                 }
-                ForEach(coordinator.shortcutsStore.favorites.sorted(), id: \.self) { name in
+                ForEach(coordinator.discreet ? [] : coordinator.shortcutsStore.quickActions, id: \.self) { name in
                     Button(name) { coordinator.runFavorite(name) }
                 }
             }
@@ -361,7 +369,7 @@ public struct NotchRootView: View {
                 HStack(spacing: 6) {
                     ForEach(coordinator.quickFavorites, id: \.self) { name in
                         Button { coordinator.runFavorite(name) } label: {
-                            Label(name, systemImage: "bolt.fill")
+                            Label(name, systemImage: coordinator.shortcutsStore.pinned.contains(name) ? "pin.fill" : "bolt.fill")
                                 .lineLimit(1).font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(palette.secondaryAccent)
                                 .padding(.horizontal, 9).frame(height: 23)

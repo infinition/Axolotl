@@ -351,5 +351,8 @@
   "book_opacity": "Opacité des pages",
   "banner_setting": "Relayer les bannières Messages et FaceTime (Accessibilité)",
   "banner_message": "Messages",
-  "banner_call": "Appel FaceTime"
+  "banner_call": "Appel FaceTime",
+  "shortcut_context": "Épingle pour %@ · Étoile pour toutes les apps · Entrée pour lancer",
+  "shortcut_link": "Épingler pour %@",
+  "shortcut_unlink": "Détacher de %@"
 }

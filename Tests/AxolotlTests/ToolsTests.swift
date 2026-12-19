@@ -2,6 +2,13 @@ import AxolotlModules
 import XCTest
 
 final class ToolsTests: XCTestCase {
+    func testContextPinsPrecedeGlobalFavoritesWithoutDuplicatesOrStaleEntries() {
+        let names = ["A", "B", "C", "D"]
+        let result = ShortcutsStore.prioritize(names, pinned: ["D", "C", "X"], favorites: ["B", "C"])
+        XCTAssertEqual(result, ["D", "C", "B", "A"])
+        XCTAssertEqual(ShortcutsStore.prioritize(names, pinned: [], favorites: ["B"]), ["B", "A", "C", "D"])
+    }
+
     func testReadsNewestValidQuotaAndIgnoresText() throws {
         let data = Data("""
         {"type":"event_msg","timestamp":"2026-03-05T05:10:08.345Z","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":12,"window_minutes":300,"resets_at":1772701600},"secondary":{"used_percent":97.5}}}}
