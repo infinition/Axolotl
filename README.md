@@ -28,6 +28,18 @@ Axolotl is a native macOS SwiftUI and AppKit application that turns the MacBook 
 - **[Agents](docs/screenshots/agents.png)**. Install first, then use Tools > Agents to copy and merge hooks into the relevant client configuration. The helper forwards session identifiers and event types. Quotas are read from recent local Codex logs on request.
 - **Arcade and desktop**. Play [naval strategy](docs/screenshots/battleship.png), [checkers](docs/screenshots/checkers.png) or hangman, or arrange tarot spreads on the desktop. Drag files to the shelf to share them. Swipe on the header to change modules. Customize the axolotl, rain and snow in [Settings](docs/screenshots/settings.png).
 
+### Playback and reading
+
+[Playback stays visible](docs/screenshots/expanded.png) when you switch modules. Music can supply plain text without timing. Auto LRCLIB is optional and sends song and artist names when synchronized lyrics are missing. Safari controls target the current tab of its front window. They require Automation and [Allow JavaScript from Apple Events](https://developer.apple.com/documentation/safari-developer-tools/developer-settings) in Safari. The PiP button requests native picture in picture for supported video. Safari can require a direct action in its [Page menu](https://support.apple.com/en-ie/guide/safari/ibrw27291639/mac). Automatic Safari detection is off by default.
+
+Use the vertical arrows to fit a book between the notch and Dock. Escape or an outside click hides an unpinned book. Opening the notch brings it back, except in discreet mode. Close the book to end the session. Opening a messaging app acknowledges its badge in Axolotl. Agent alerts expire after six seconds. Calendar previews end five minutes after the start or when the meeting ends, whichever comes first.
+
+### Arcade
+
+Use arrow keys or drag to merge [Pearls](docs/screenshots/pearls.png). Click or press Space to swim through [Cenote](docs/screenshots/cenote.png). In Settings, choose a custom accent or turn on snow and rain. Snow accumulates on window ledges and shakes loose. Water collects between connected windows and flows over the lower edge.
+
+For checkers or naval strategy, open the same game on both Macs. Choose **Host nearby game** on one and enter its nine-digit code on the other. Allow local network access. The host plays light or fires first once both fleets are ready. Each Mac only reveals ships after they sink. The match stays separate from solo progress. Leaving or losing the connection ends the network game.
+
 ### Installation and permissions
 
 Open the DMG and drag Axolotl to Applications. Grant Camera, Calendar, Reminders and Automation permissions only for features you use. Optional Dock badges and visible Messages and FaceTime banners require Accessibility. Detection depends on macOS and banner settings. Actions stay in the original app. Brightness indicators show key direction. To request a permission again after replacing a local build, quit the app and reset only that permission, for example `tccutil reset Accessibility com.infinition.Axolotl` or `tccutil reset Camera com.infinition.Axolotl`.
@@ -79,6 +91,18 @@ Axolotl est une application native macOS écrite en SwiftUI et AppKit qui transf
 - **Outils**. Le terminal SwiftTerm ouvre zsh en mode interactif avec ta complétion habituelle. Clic droit pour coller, Maj et clic droit pour le menu. Cmd-T ouvre un onglet, Cmd-W le ferme, Cmd-F lance une recherche. Les sessions restent actives après repli jusqu’à la fermeture de l’app. Épingle le notch pour le garder ouvert. Le miroir coupe la caméra en quittant la vue. La pipette fournit HEX, RGB, SwiftUI et le contraste.
 - **[Agents](docs/screenshots/agents.png)**. Après installation, utilise Outils > Agents > Copier les hooks et fusionne les entrées avec la configuration du client concerné. Le programme auxiliaire transmet les identifiants de session et les types d’événements. La lecture des quotas utilise sur demande les journaux locaux récents de Codex.
 - **Jeux et bureau**. Lance une [bataille navale](docs/screenshots/battleship.png), une partie de [dames](docs/screenshots/checkers.png), un pendu ou un tirage de tarot sur le bureau. Dépose des fichiers pour les partager. Balaye l’en-tête pour changer de module. Personnalise l’axolotl, la pluie et la neige dans les [réglages](docs/screenshots/settings.png).
+
+### Lecture et musique
+
+[La lecture reste visible](docs/screenshots/expanded.png) quand tu changes de module. Musique peut fournir du texte sans horodatage. Auto LRCLIB est facultatif et transmet le titre et l’artiste quand les paroles synchronisées manquent. Les commandes de Safari ciblent l’onglet actif de sa première fenêtre. Elles nécessitent Automatisation et l’option [Autoriser JavaScript à partir d’événements Apple](https://developer.apple.com/documentation/safari-developer-tools/developer-settings) dans Safari. Le bouton PiP demande l’incrustation native des vidéos compatibles. Safari peut exiger un clic direct dans son menu Page. La détection automatique de Safari est désactivée par défaut.
+
+Les flèches verticales ajustent le livre entre le notch et le Dock. Échap ou un clic extérieur masque un livre non épinglé. Ouvrir le notch le fait revenir, sauf en mode discret. La croix ferme le livre. Ouvrir une messagerie efface son badge dans Axolotl. Les alertes des agents expirent après six secondes. Les rendez-vous disparaissent cinq minutes après leur début ou dès leur fin si elle intervient avant.
+
+### Arcade
+
+Utilise les flèches ou le glisser pour fusionner les [nacres](docs/screenshots/pearls.png). Clique ou appuie sur Espace pour nager dans le [cénote](docs/screenshots/cenote.png). Dans Réglages, personnalise la couleur ou active la météo. La neige s’accumule et tombe quand tu secoues les fenêtres. L’eau reste dans les cuvettes fermées et déborde du côté le plus bas.
+
+Pour les dames et la bataille navale, ouvre le même jeu sur les deux Mac. Clique sur **Créer une partie réseau** sur le premier puis saisis son code à neuf chiffres sur le second. Autorise l’accès au réseau local. L’hôte joue les blancs ou tire le premier une fois les deux flottes prêtes. Chaque Mac révèle uniquement les navires coulés. La partie réseau reste séparée des sauvegardes solo et prend fin à la déconnexion.
 
 ### Installation et autorisations
 
