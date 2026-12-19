@@ -41,11 +41,6 @@ public struct Lyrics: Equatable, Sendable {
     }
 
     public static func lookup(title: String, artist: String, duration: Double) async throws -> Lyrics {
-        struct Record: Decodable {
-            let duration: Double
-            let syncedLyrics: String?
-            let plainLyrics: String?
-        }
         var url = URLComponents(string: "https://lrclib.net/api/search")
         url?.queryItems = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
         guard let address = url?.url else { throw URLError(.badURL) }
@@ -53,9 +48,27 @@ public struct Lyrics: Equatable, Sendable {
         request.setValue("Axolotl (https://github.com/infinition/axolotl)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try preferredResult(data, duration: duration)
+    }
+
+    public static func preferredResult(_ data: Data, duration: Double) throws -> Lyrics {
+        struct Record: Decodable {
+            let duration: Double?
+            let syncedLyrics: String?
+            let plainLyrics: String?
+        }
         let matches = try JSONDecoder().decode([Record].self, from: data)
-            .filter { duration <= 0 || abs($0.duration - duration) <= 3 }
-        let record = matches.first { $0.syncedLyrics?.isEmpty == false } ?? matches.first
-        return Lyrics(record?.syncedLyrics ?? record?.plainLyrics ?? "")
+            .filter { duration <= 0 || abs(($0.duration ?? duration) - duration) <= 3 }
+            .sorted { abs(($0.duration ?? .infinity) - duration) < abs(($1.duration ?? .infinity) - duration) }
+        for match in matches {
+            if let text = match.syncedLyrics {
+                let lyrics = Lyrics(text)
+                if !lyrics.cues.isEmpty, !lyrics.plain.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return lyrics }
+            }
+        }
+        for match in matches {
+            if let text = match.plainLyrics, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return Lyrics(text) }
+        }
+        return Lyrics()
     }
 }

@@ -51,7 +51,7 @@ public struct NotchDisplayInfo: Equatable, Sendable {
 
 @MainActor
 public final class NotchWindowController {
-    public static let canvasSize = CGSize(width: 680, height: 590)
+    public static let canvasSize = CGSize(width: 680, height: 670)
 
     public typealias RootViewProvider = @MainActor (NotchDisplayInfo) -> AnyView
 

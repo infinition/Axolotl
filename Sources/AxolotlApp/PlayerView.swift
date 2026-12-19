@@ -64,6 +64,8 @@ struct PlayerView: View {
                     }
                 }
                 Spacer()
+                Toggle(catalog.text("lyrics_auto"), isOn: $media.automaticLyrics)
+                    .toggleStyle(.switch).controlSize(.mini).help(catalog.text("lyrics_auto_setting"))
                 Button { media.pick(catalog: catalog); if media.hasVideo { collapse() } } label: {
                     Label(catalog.text("media_open"), systemImage: "folder.badge.plus")
                 }
@@ -104,7 +106,7 @@ struct PlayerView: View {
                 if let key = media.problem { message(key) }
                 if media.showLyrics {
                     if media.lyrics.plain.isEmpty {
-                        message("lyrics_hint")
+                        if media.problem == nil { message(media.searching ? "lyrics_loading" : "lyrics_hint") }
                     } else {
                         lyricSheet
                     }
@@ -130,7 +132,7 @@ struct PlayerView: View {
 
     private var nowPlaying: some View {
         HStack(spacing: 16) {
-            CoverView(media: media, size: 96)
+            CoverView(media: media, size: 132)
                 .shadow(color: palette.accent.opacity(0.14), radius: 11, y: 3)
             VStack(alignment: .leading, spacing: 5) {
                 Text(media.title).font(.system(size: 16, weight: .bold)).lineLimit(1)

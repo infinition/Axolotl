@@ -365,6 +365,26 @@ public struct NotchRootView: View {
                 .padding(.top, display.metrics.hasHardwareNotch ? 2 : 12)
                 .padding(.bottom, 10)
 
+            if coordinator.expandedPlayback {
+                HStack(spacing: 12) {
+                    Button { coordinator.selectCategory(.media) } label: {
+                        HStack(spacing: 10) {
+                            CoverView(media: coordinator.media, size: 46)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(coordinator.media.title).font(.system(size: 13, weight: .semibold))
+                                if !coordinator.media.artist.isEmpty {
+                                    Text(coordinator.media.artist).font(.caption).foregroundStyle(palette.muted)
+                                }
+                            }.lineLimit(1)
+                            Spacer(minLength: 0)
+                        }.contentShape(Rectangle())
+                    }
+                    CompactPlayback(media: coordinator.media, palette: palette, catalog: coordinator.catalog)
+                }
+                .buttonStyle(.plain).foregroundStyle(palette.foreground)
+                .padding(.horizontal, 26).frame(height: 56, alignment: .top)
+            }
+
             if !coordinator.quickFavorites.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(coordinator.quickFavorites, id: \.self) { name in

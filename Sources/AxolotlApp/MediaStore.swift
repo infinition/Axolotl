@@ -23,6 +23,33 @@ final class MediaStore: ObservableObject {
         didSet { UserDefaults.standard.set(lines, forKey: "lyrics.lines") }
     }
     @Published var showLyrics = false
+    @Published var automaticLyrics = UserDefaults.standard.bool(forKey: "lyrics.automatic") {
+        didSet {
+            UserDefaults.standard.set(automaticLyrics, forKey: "lyrics.automatic")
+            if automaticLyrics {
+                loadAutomaticLyrics()
+            } else if automaticSearch {
+                searchTask?.cancel()
+                searching = false
+                automaticSearch = false
+            }
+        }
+    }
+
+    private var automaticSearch = false
+    private var importedLyrics = false
+    private var cachedLyrics: [(title: String, artist: String, duration: Double, lyrics: Lyrics)] = []
+
+    private func loadAutomaticLyrics() {
+        guard automaticLyrics, hasTrack, !hasVideo, !importedLyrics else { return }
+        showLyrics = true
+        guard lyrics.cues.isEmpty, !artist.isEmpty else { return }
+        if let match = cachedLyrics.first(where: { $0.title == title && $0.artist == artist && abs($0.duration - duration) < 1 }) {
+            lyrics = match.lyrics
+        } else {
+            lookup(automatic: true)
+        }
+    }
 
     @Published var showTrack = !UserDefaults.standard.bool(forKey: "media.hideTitle") {
         didSet { UserDefaults.standard.set(!showTrack, forKey: "media.hideTitle") }
@@ -96,6 +123,8 @@ final class MediaStore: ObservableObject {
         searchTask?.cancel()
         loadTask?.cancel()
         trackID = UUID()
+        importedLyrics = false
+        automaticSearch = false
         problem = nil
         searching = false
         cover = nil
@@ -171,6 +200,7 @@ final class MediaStore: ObservableObject {
             self.album = album ?? ""
             self.cover = artwork.flatMap(NSImage.init(data:))
             if self.lyrics.plain.isEmpty { self.lyrics = sidecar ?? Lyrics(embedded ?? "") }
+            self.loadAutomaticLyrics()
         }
     }
 
@@ -181,6 +211,7 @@ final class MediaStore: ObservableObject {
         searchTask?.cancel()
         searching = false
         if let result = Self.readLyrics(url) {
+            importedLyrics = true
             lyrics = result
             problem = nil
             showLyrics = true
@@ -194,18 +225,23 @@ final class MediaStore: ObservableObject {
         return Lyrics(text)
     }
 
-    func lookup() {
+    func lookup(automatic: Bool = false) {
         guard !artist.isEmpty, !searching else { return }
         searching = true
+        automaticSearch = automatic
+        let id = trackID
         problem = nil
         searchTask = Task { [weak self, title, artist, duration] in
             let result = try? await Lyrics.lookup(title: title, artist: artist, duration: duration)
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self, self.trackID == id else { return }
             self.searching = false
+            self.automaticSearch = false
             if let result, !result.plain.isEmpty {
-                self.lyrics = result
-                self.showLyrics = true
-            } else { self.problem = "lyrics_missing" }
+                if !automatic || !result.cues.isEmpty || self.lyrics.plain.isEmpty { self.lyrics = result }
+                if !automatic { self.showLyrics = true }
+                self.cachedLyrics.insert((title, artist, duration, self.lyrics), at: 0)
+                if self.cachedLyrics.count > 30 { self.cachedLyrics.removeLast() }
+            } else if !automatic || self.lyrics.plain.isEmpty { self.problem = "lyrics_missing" }
         }
     }
 
@@ -241,11 +277,17 @@ final class MediaStore: ObservableObject {
                 self.title = track.title
                 self.artist = track.artist
                 self.album = track.album
+                self.duration = track.duration
                 self.lyrics = Lyrics(track.lyrics ?? "")
+                if !self.lyrics.plain.isEmpty { self.showLyrics = true }
+                self.loadAutomaticLyrics()
                 self.loadTask = Task {
                     let data = try? await remote.cover(source, track: track)
                     if !Task.isCancelled { self.cover = data.flatMap(NSImage.init(data:)) }
                 }
+            } else if !self.importedLyrics, self.lyrics.plain.isEmpty, let text = track.lyrics, !text.isEmpty {
+                self.lyrics = Lyrics(text)
+                self.showLyrics = true
             }
             self.start = .now
             self.offset = track.position

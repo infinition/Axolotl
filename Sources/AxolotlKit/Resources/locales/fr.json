@@ -354,5 +354,7 @@
   "banner_call": "Appel FaceTime",
   "shortcut_context": "Épingle pour %@ · Étoile pour toutes les apps · Entrée pour lancer",
   "shortcut_link": "Épingler pour %@",
-  "shortcut_unlink": "Détacher de %@"
+  "shortcut_unlink": "Détacher de %@",
+  "lyrics_auto": "Auto LRCLIB",
+  "lyrics_auto_setting": "Paroles auto via LRCLIB (envoie le titre et l’artiste)"
 }

@@ -354,5 +354,7 @@
   "banner_call": "FaceTime call",
   "shortcut_context": "Pin for %@ · Star for all apps · Return to run",
   "shortcut_link": "Pin for %@",
-  "shortcut_unlink": "Unpin from %@"
+  "shortcut_unlink": "Unpin from %@",
+  "lyrics_auto": "Auto LRCLIB",
+  "lyrics_auto_setting": "Automatic lyrics via LRCLIB (sends title and artist)"
 }

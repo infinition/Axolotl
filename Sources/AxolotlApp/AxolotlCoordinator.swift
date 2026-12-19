@@ -141,6 +141,10 @@ public final class AxolotlCoordinator: ObservableObject {
         }
     }
 
+    var expandedPlayback: Bool {
+        !discreet && media.hasTrack && activeCategory != .media && visibleCategories.contains(.media)
+    }
+
     var showTrack: Bool {
         !discreet && media.hasTrack && media.showTrack && (!media.playing || media.captionCount == 0)
     }
@@ -169,7 +173,7 @@ public final class AxolotlCoordinator: ObservableObject {
             return CGSize(width: max(extraHeight > 0 ? 414 : 0, metrics.closedWidth + sideSpace) + peek,
                           height: metrics.closedHeight + extraHeight + peek)
         case .expanded:
-            let topClearance = notchBand + 6 + (quickFavorites.isEmpty ? 0 : 31)
+            let topClearance = notchBand + 6 + (quickFavorites.isEmpty ? 0 : 31) + (expandedPlayback ? 56 : 0)
             let width = Self.standardExpandedWidth
             switch activeCategory {
             case .arcade:
@@ -182,7 +186,7 @@ public final class AxolotlCoordinator: ObservableObject {
                 }
                 return CGSize(width: width, height: 282 + topClearance)
             case .media:
-                return CGSize(width: width, height: 394 + topClearance)
+                return CGSize(width: width, height: 441 + topClearance)
             case .settings:
                 return CGSize(width: width, height: 463 + topClearance)
             case .today:
@@ -314,6 +318,11 @@ public final class AxolotlCoordinator: ObservableObject {
             self.system.show(NotchNotice(symbol: "cpu", key: "agent_" + state.rawValue))
             self.pulse(state == .waiting ? .alert : state == .done ? .success : .hover)
         }
+        media.$title.map { !$0.isEmpty }.removeDuplicates().dropFirst()
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                guard let self, self.expansionState == .expanded else { return }
+                self.syncWindowGeometry()
+            }.store(in: &observations)
         activity.objectWillChange.merge(with: shelfStore.objectWillChange, media.objectWillChange, agents.objectWillChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
