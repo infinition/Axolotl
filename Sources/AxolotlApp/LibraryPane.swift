@@ -43,7 +43,7 @@ final class BookLibrary: ObservableObject {
     @Published var recent = UserDefaults.standard.stringArray(forKey: "books.recent") ?? []
     private var scan: Task<[LibraryBook], Error>?
     private var revision = UUID()
-    private let reader = DesktopReader()
+    let reader = DesktopReader()
 
     var last: LibraryBook? { books.first { $0.id == recent.first } }
     var folders: [String] {

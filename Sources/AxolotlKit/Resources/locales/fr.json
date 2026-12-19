@@ -345,7 +345,7 @@
   "book_zoom_in": "Agrandir",
   "book_zoom_out": "Réduire",
   "book_fit": "Ajuster à la fenêtre",
-  "book_pin": "Garder au premier plan",
+  "book_pin": "Épingler le livre pour le garder visible",
   "book_close": "Fermer le livre",
   "book_page": "Page",
   "book_opacity": "Opacité des pages",
@@ -356,5 +356,7 @@
   "shortcut_link": "Épingler pour %@",
   "shortcut_unlink": "Détacher de %@",
   "lyrics_auto": "Auto LRCLIB",
-  "lyrics_auto_setting": "Paroles auto via LRCLIB (envoie le titre et l’artiste)"
+  "lyrics_auto_setting": "Paroles auto via LRCLIB (envoie le titre et l’artiste)",
+  "book_height": "Remplir la hauteur entre le notch et le Dock",
+  "book_restore": "Rétablir la taille précédente"
 }

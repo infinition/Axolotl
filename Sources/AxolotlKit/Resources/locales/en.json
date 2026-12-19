@@ -345,7 +345,7 @@
   "book_zoom_in": "Zoom in",
   "book_zoom_out": "Zoom out",
   "book_fit": "Fit to window",
-  "book_pin": "Keep on top",
+  "book_pin": "Pin book to keep it visible",
   "book_close": "Close book",
   "book_page": "Page",
   "book_opacity": "Page opacity",
@@ -356,5 +356,7 @@
   "shortcut_link": "Pin for %@",
   "shortcut_unlink": "Unpin from %@",
   "lyrics_auto": "Auto LRCLIB",
-  "lyrics_auto_setting": "Automatic lyrics via LRCLIB (sends title and artist)"
+  "lyrics_auto_setting": "Automatic lyrics via LRCLIB (sends title and artist)",
+  "book_height": "Fit height between notch and Dock",
+  "book_restore": "Restore previous size"
 }

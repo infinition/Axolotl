@@ -3,6 +3,19 @@ import CoreGraphics
 import XCTest
 
 final class NotchGeometryTests: XCTestCase {
+    func testReaderUsesVisibleHeightAndRespectsSecondaryDisplay() {
+        let screen = CGRect(x: -1500, y: 62, width: 1400, height: 900)
+        let frame = ReaderGeometry.maximized(visible: screen, notchBottom: 914, pageAspect: 0.72,
+                                             spread: true, center: -120, minimumWidth: 420)
+        XCTAssertEqual(frame.maxY, 914)
+        XCTAssertEqual(frame.minY, screen.minY)
+        XCTAssertEqual(frame.maxX, screen.maxX)
+        let single = ReaderGeometry.maximized(visible: screen, notchBottom: 1100, pageAspect: 0.72,
+                                              spread: false, center: -800, minimumWidth: 420)
+        XCTAssertEqual(single.height, 900)
+        XCTAssertLessThan(single.width, frame.width)
+    }
+
     func testHardwareNotchComputation() {
         let metrics = NotchScreenMetrics.compute(
             screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),

@@ -1,14 +1,56 @@
 import AxolotlKit
+import AxolotlCore
 import PDFKit
 import SwiftUI
 
 private final class ReadingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
+    var hideIfUnpinned: (() -> Bool)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 53, hideIfUnpinned?() == true { return }
+        super.sendEvent(event)
+    }
 }
 
 @MainActor
 final class DesktopReader: NSObject, NSWindowDelegate {
-    private var panel: NSPanel?
+    private var panel: ReadingPanel?
+    private var localClick: Any?
+    private var outsideClick: Any?
+    private var hidden = false
+    var notchBottom: ((NSScreen) -> CGFloat)?
+
+    private func watchClicks() {
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        localClick = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+            guard let window = self?.panel, event.window !== window, !(event.window is KeyableNotchPanel)
+            else { return event }
+            _ = window.hideIfUnpinned?()
+            return event
+        }
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
+            _ = self?.panel?.hideIfUnpinned?()
+        }
+    }
+
+    private func stopWatching() {
+        if let localClick { NSEvent.removeMonitor(localClick); self.localClick = nil }
+        if let outsideClick { NSEvent.removeMonitor(outsideClick); self.outsideClick = nil }
+    }
+
+    func restore() {
+        guard hidden, let panel else { return }
+        hidden = false
+        panel.orderFrontRegardless()
+        watchClicks()
+    }
+
+    deinit {
+        if let localClick { NSEvent.removeMonitor(localClick) }
+        if let outsideClick { NSEvent.removeMonitor(outsideClick) }
+    }
+
 
     func show(_ document: PDFDocument, title: String, page: Int, catalog: LocalizationCatalog,
               progress: @escaping (Int) -> Void) {
@@ -28,9 +70,19 @@ final class DesktopReader: NSObject, NSWindowDelegate {
         window.delegate = self
         let state = ReadingState(document: document, initial: page, progress: progress)
         state.panel = window
+        state.notchBottom = notchBottom
+        window.hideIfUnpinned = { [weak self, weak state] in
+            guard let self, let state, !state.pinned, let panel = self.panel, panel.isVisible else { return false }
+            self.hidden = true
+            panel.orderOut(nil)
+            self.stopWatching()
+            return true
+        }
         let view = ReaderPane(state: state, title: title, catalog: catalog)
         window.contentView = NSHostingView(rootView: view)
         panel = window
+        hidden = false
+        watchClicks()
         window.center()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -38,6 +90,8 @@ final class DesktopReader: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        stopWatching()
+        hidden = false
         panel?.contentView = nil
         panel = nil
     }
@@ -53,6 +107,33 @@ private final class ReadingState: ObservableObject {
     @Published var pinned = false
     @Published var spread = !UserDefaults.standard.bool(forKey: "books.single")
     @Published var opacity = 1.0
+    @Published var previousFrame: CGRect?
+    var notchBottom: ((NSScreen) -> CGFloat)?
+
+    func toggleHeight() {
+        guard let panel else { return }
+        if let old = previousFrame {
+            previousFrame = nil
+            panel.setFrame(old, display: true)
+            pdf.autoScales = true
+        } else {
+            previousFrame = panel.frame
+            fitHeight()
+        }
+    }
+
+    func fitHeight() {
+        guard previousFrame != nil, let panel, let screen = panel.screen ?? NSScreen.main,
+              let page = pdf.currentPage ?? document.page(at: index) else { return }
+        let bounds = page.bounds(for: .cropBox)
+        let metrics = NotchScreenMetrics.detect(for: screen)
+        let bottom = notchBottom?(screen) ?? (screen.frame.maxY - metrics.topInset - metrics.closedHeight)
+        let frame = ReaderGeometry.maximized(visible: screen.visibleFrame, notchBottom: bottom,
+            pageAspect: bounds.width / max(1, bounds.height), spread: spread, center: panel.frame.midX,
+            minimumWidth: panel.minSize.width)
+        panel.setFrame(frame, display: true)
+        pdf.autoScales = true
+    }
 
     init(document: PDFDocument, initial: Int, progress: @escaping (Int) -> Void) {
         self.document = document
@@ -71,6 +152,7 @@ private final class ReadingState: ObservableObject {
         pdf.displayMode = spread ? .twoUp : .singlePage
         pdf.autoScales = true
         jump(target)
+        fitHeight()
     }
 
     func jump(_ page: Int) {
@@ -105,6 +187,8 @@ private struct ReaderPane: View {
                 button("xmark.circle.fill", "book_close") { state.panel?.close() }.keyboardShortcut("w")
                 Text(title).lineLimit(1).font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
+                button(state.previousFrame == nil ? "arrow.up.and.down" : "arrow.down.right.and.arrow.up.left",
+                       state.previousFrame == nil ? "book_height" : "book_restore") { state.toggleHeight() }
                 button("minus.magnifyingglass", "book_zoom_out") { state.pdf.zoomOut(nil) }
                 button("arrow.up.left.and.arrow.down.right", "book_fit") { state.pdf.autoScales = true }
                 button("plus.magnifyingglass", "book_zoom_in") { state.pdf.zoomIn(nil) }

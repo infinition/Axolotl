@@ -130,3 +130,14 @@ public struct NotchScreenMetrics: Equatable, Sendable {
         return CGRect(x: x.rounded(), y: y.rounded(), width: width.rounded(), height: height.rounded())
     }
 }
+
+public enum ReaderGeometry {
+    public static func maximized(visible: CGRect, notchBottom: CGFloat, pageAspect: CGFloat,
+                                 spread: Bool, center: CGFloat, minimumWidth: CGFloat) -> CGRect {
+        let height = max(1, min(visible.maxY, notchBottom) - visible.minY)
+        let pagesWidth = (height - 104) * max(0.1, pageAspect) * (spread ? 2 : 1)
+        let width = min(visible.width, max(minimumWidth, ceil(pagesWidth) + 32))
+        let x = min(max(center - width / 2, visible.minX), visible.maxX - width)
+        return CGRect(x: x, y: visible.minY, width: width, height: height)
+    }
+}

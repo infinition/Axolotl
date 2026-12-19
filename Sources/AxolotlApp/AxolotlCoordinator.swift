@@ -11,7 +11,13 @@ public final class AxolotlCoordinator: ObservableObject {
 
     @Published public var preferences: AxolotlPreferences
     @Published public private(set) var catalog: LocalizationCatalog
-    @Published public var expansionState: NotchExpansionState = .collapsed
+    @Published public var expansionState: NotchExpansionState = .collapsed {
+        didSet {
+            if oldValue != .expanded, expansionState == .expanded, !discreet, visibleCategories.contains(.books) {
+                library.reader.restore()
+            }
+        }
+    }
     @Published public var activeCategory: AxolotlCategory = .arcade
     @Published public var categorySlideEdge: Edge = .trailing
     @Published public var isPinned: Bool = false
@@ -283,6 +289,11 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func start() {
+        library.reader.notchBottom = { [weak self] screen in
+            let metrics = NotchScreenMetrics.detect(for: screen)
+            let height = self?.contentSize(for: metrics, state: .collapsed).height ?? metrics.closedHeight
+            return screen.frame.maxY - metrics.topInset - height
+        }
         shortcutsStore.track(NSWorkspace.shared.frontmostApplication)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .receive(on: RunLoop.main)
