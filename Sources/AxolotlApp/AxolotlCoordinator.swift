@@ -28,6 +28,13 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var swipeSkew: CGFloat = 0
 
     @Published var toolTab = ActiveToolTab.colorPicker
+    let system = SystemIndicators()
+    @Published var friendVisible = !UserDefaults.standard.bool(forKey: "friend.hidden") {
+        didSet {
+            UserDefaults.standard.set(!friendVisible, forKey: "friend.hidden")
+            syncWindowGeometry()
+        }
+    }
     let agents = AgentActivity()
     let media = MediaStore()
     let activity = LiveActivityStore()
@@ -111,11 +118,11 @@ public final class AxolotlCoordinator: ObservableObject {
         switch effective {
         case .collapsed:
             if media.captionCount > 0 && media.playing {
-                return CGSize(width: min(metrics.screenFrame.width, max(414, metrics.closedWidth + 140)),
+                return CGSize(width: min(metrics.screenFrame.width, max(414, metrics.closedWidth + 178)),
                               height: metrics.closedHeight + CGFloat(media.captionCount * 18 + 7))
             }
-            let hasLiveBadge = agents.priority != nil || media.hasTrack || activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
-            let extraWidth: CGFloat = hasLiveBadge ? 136 : 0
+            let hasLiveBadge = friendVisible || system.notice != nil || system.firstUnread != nil || agents.priority != nil || media.hasTrack || activity.hasBadge || !shelfStore.items.isEmpty || activeGameID != nil
+            let extraWidth: CGFloat = hasLiveBadge ? 178 : 0
             return CGSize(
                 width: metrics.closedWidth + extraWidth,
                 height: metrics.closedHeight
@@ -123,7 +130,7 @@ public final class AxolotlCoordinator: ObservableObject {
         case .peeking:
             // Magnetic swell around the hardware notch as cursor approaches
             return CGSize(
-                width: metrics.closedWidth + 54,
+                width: metrics.closedWidth + 186,
                 height: metrics.closedHeight + 12
             )
         case .expanded:
@@ -230,8 +237,21 @@ public final class AxolotlCoordinator: ObservableObject {
 
     public func start() {
         activity.start()
+        system.start()
+        system.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.objectWillChange.send()
+            if self?.expansionState != .expanded { self?.syncWindowGeometry() }
+        }.store(in: &observations)
+        activity.$done.filter { $0 }.sink { [weak self] _ in
+            self?.system.show(NotchNotice(symbol: "timer", key: "focus_done"))
+            self?.pulse(.success)
+        }.store(in: &observations)
+        activity.$plugged.dropFirst().sink { [weak self] connected in
+            self?.system.show(NotchNotice(symbol: connected ? "bolt.fill" : "battery.50percent", key: connected ? "ac_on" : "ac_off"))
+        }.store(in: &observations)
         agents.onSignal = { [weak self] state in
             guard let self, self.visibleCategories.contains(.tools) else { return }
+            self.system.show(NotchNotice(symbol: "cpu", key: "agent_" + state.rawValue))
             self.pulse(state == .waiting ? .alert : state == .done ? .success : .hover)
         }
         activity.objectWillChange.merge(with: shelfStore.objectWillChange, media.objectWillChange, agents.objectWillChange)
@@ -314,6 +334,12 @@ public final class AxolotlCoordinator: ObservableObject {
         return metrics.screenFrame.maxY - NSEvent.mouseLocation.y <= top + 46
     }
 
+    func openTool(_ tool: ActiveToolTab, displayID: String? = nil) {
+        guard visibleCategories.contains(.tools) else { return }
+        toolTab = tool
+        expand(to: .tools, on: displayID)
+    }
+
     public func toggleExpanded() {
         if expansionState == .expanded {
             collapse(force: true)
@@ -325,6 +351,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func expand(to category: AxolotlCategory? = nil, on displayID: String? = nil) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
+        if expansionState != .expanded && system.badges { system.refreshDock() }
         if let category, visibleCategories.contains(category) {
             if category != .arcade && activeGameID != nil { setActiveGame(nil) }
             activeCategory = category

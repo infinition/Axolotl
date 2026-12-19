@@ -6,6 +6,7 @@ public struct SettingsView: View {
     public let palette: AxolotlPalette
 
     public var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text(coordinator.catalog.text("settings_title"))
@@ -69,6 +70,17 @@ public struct SettingsView: View {
             }
 
             VStack(spacing: 6) {
+                toggleRow(title: coordinator.catalog.text("friend_setting"), isOn: $coordinator.friendVisible)
+                toggleRow(title: coordinator.catalog.text("hud_setting"), isOn: Binding(get: { coordinator.system.soundHUD }, set: { coordinator.system.soundHUD = $0 }))
+                toggleRow(title: coordinator.catalog.text("badge_setting"), isOn: Binding(get: { coordinator.system.badges }, set: { coordinator.system.badges = $0 }))
+                if coordinator.system.needsAccess {
+                    Button(coordinator.catalog.text("badge_permission")) {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(.plain).foregroundStyle(palette.secondaryAccent).font(.caption)
+                }
                 toggleRow(
                     title: coordinator.catalog.text("gesture_setting"),
                     isOn: Binding(
@@ -118,6 +130,7 @@ public struct SettingsView: View {
                     )
                 )
             }
+        }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

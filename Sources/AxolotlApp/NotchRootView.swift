@@ -136,60 +136,130 @@ public struct NotchRootView: View {
         }
     }
 
+    private var friend: some View {
+        NotchFriend(awake: effectiveState != .collapsed, music: coordinator.media.playing,
+                    waiting: needsAttention, pulse: coordinator.haloKind, token: coordinator.haloToken)
+            .frame(width: 42, height: 27)
+            .accessibilityLabel(coordinator.catalog.text("app_name"))
+    }
+
+    private var needsAttention: Bool {
+        coordinator.visibleCategories.contains(.tools) && coordinator.agents.priority?.state == .waiting
+    }
+
     private var collapsedOrPeekingContent: some View {
-        HStack(spacing: 6) {
-            if effectiveState == .peeking {
-                Circle()
-                    .fill(palette.accent)
-                    .frame(width: 6, height: 6)
-            } else if coordinator.media.hasTrack {
-                CoverView(media: coordinator.media, size: 23)
-                    .onTapGesture { coordinator.expand(to: .media, on: display.id) }
+        HStack(spacing: 4) {
+            if coordinator.friendVisible { friend }
+            if coordinator.media.hasTrack {
+                Button { coordinator.expand(to: .media, on: display.id) } label: {
+                    CoverView(media: coordinator.media, size: 21)
+                }
+            } else if let notice = coordinator.system.notice {
+                Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
             } else if coordinator.activity.hasBadge {
                 Image(systemName: coordinator.activity.symbol).foregroundStyle(palette.secondaryAccent)
-            } else if !coordinator.shelfStore.items.isEmpty {
-                Image(systemName: "tray.full.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.secondaryAccent)
             } else if coordinator.activeGameID != nil {
-                Image(systemName: "gamecontroller.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.accent)
+                Image(systemName: "gamecontroller.fill").foregroundStyle(palette.accent)
             }
-
             Spacer(minLength: 0)
-
             if !display.metrics.hasHardwareNotch {
-                Text(coordinator.catalog.text("app_name"))
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(palette.foreground.opacity(0.88))
+                Text(coordinator.media.hasTrack ? coordinator.media.title : coordinator.catalog.text("app_name"))
+                    .lineLimit(1).frame(maxWidth: 140)
                 Spacer(minLength: 0)
             }
-
-            if effectiveState == .peeking {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(palette.accent.opacity(0.9))
-            } else if coordinator.media.hasTrack && coordinator.activity.end == nil && !coordinator.activity.done {
+            if let notice = coordinator.system.notice {
+                VStack(spacing: 3) {
+                    if let level = notice.percent {
+                        Text(coordinator.catalog.format("power_level", level))
+                        ProgressView(value: Double(level), total: 100).tint(palette.secondaryAccent)
+                            .controlSize(.mini)
+                    } else { Text(coordinator.catalog.text(notice.key)).minimumScaleFactor(0.7).lineLimit(1) }
+                }.frame(width: 66)
+            } else if needsAttention {
+                Button { coordinator.openTool(.agents, displayID: display.id) } label: {
+                    Label(coordinator.catalog.text("agent_waiting"), systemImage: "cpu")
+                        .foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.8).frame(width: 70)
+                }
+            } else if coordinator.activity.end != nil || coordinator.activity.paused != nil || coordinator.activity.done {
+                Button { coordinator.expand(to: .today, on: display.id) } label: {
+                    ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog).frame(width: 54)
+                }
+            } else if let id = coordinator.system.firstUnread {
+                Button { openApp(id) } label: {
+                    Label(coordinator.system.unread[id] ?? "", systemImage: "bubble.left.fill")
+                        .foregroundStyle(palette.secondaryAccent)
+                }
+            } else if coordinator.media.hasTrack {
                 Button { coordinator.media.perform(.toggle) } label: {
                     Image(systemName: coordinator.media.playing ? "pause.fill" : "play.fill")
                         .foregroundStyle(palette.accent).frame(width: 28, height: 26)
-                }.buttonStyle(.plain)
-            } else if coordinator.activity.hasBadge {
-                ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog)
-                    .frame(width: 50)
+                }
             } else if !coordinator.shelfStore.items.isEmpty {
-                Text("\(coordinator.shelfStore.items.count)")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(palette.foreground)
+                Label(coordinator.shelfStore.items.count.formatted(), systemImage: "tray.full.fill")
+            } else if coordinator.activity.hasBadge {
+                ActivityLabel(activity: coordinator.activity, catalog: coordinator.catalog).frame(width: 50)
+            } else if effectiveState == .peeking {
+                Image(systemName: "chevron.down")
             }
         }
-        .padding(.horizontal, 18)
+        .font(.system(size: 10, weight: .semibold, design: .rounded))
+        .foregroundStyle(palette.foreground)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 15)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture {
             coordinator.expand(to: coordinator.activeCategory, on: display.id)
         }
+    }
+
+    private func openApp(_ id: String) {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.open(url) }
+    }
+
+    private var quickMenu: some View {
+        Menu {
+            if coordinator.visibleCategories.contains(.tools) {
+                Button(coordinator.catalog.text("tools_shortcuts")) { coordinator.openTool(.shortcuts, displayID: display.id) }
+                Button(coordinator.catalog.text("tools_agents")) { coordinator.openTool(.agents, displayID: display.id) }
+                Button(coordinator.catalog.text("tools_terminal")) { coordinator.openTool(.terminal, displayID: display.id) }
+                Button(coordinator.catalog.text("color_pick_button")) {
+                    coordinator.colorStore.sample { coordinator.pulse(.success) }
+                }
+                ForEach(coordinator.shortcutsStore.favorites.sorted(), id: \.self) { name in
+                    Button(name) {
+                        coordinator.shortcutsStore.run(name, catalog: coordinator.catalog) { ok in
+                            coordinator.system.show(NotchNotice(symbol: "bolt.fill", key: ok ? "shortcut_ok" : "shortcut_error"))
+                        }
+                    }
+                }
+            }
+            if coordinator.visibleCategories.contains(.media) {
+                Button(coordinator.catalog.text("media_open")) {
+                    coordinator.media.pick(catalog: coordinator.catalog)
+                    if coordinator.media.hasVideo { coordinator.collapse(force: true) }
+                    else if coordinator.media.hasTrack { coordinator.selectCategory(.media) }
+                }
+            }
+            if coordinator.visibleCategories.contains(.today) {
+                Button(coordinator.catalog.format("focus_min", 25)) {
+                    coordinator.activity.schedule(Date().addingTimeInterval(1500))
+                }
+            }
+            Divider()
+            ForEach(SystemIndicators.apps, id: \.self) { id in
+                if let value = coordinator.system.unread[id], let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                    Button(FileManager.default.displayName(atPath: url.path) + " · " + value) { openApp(id) }
+                }
+            }
+            Button(coordinator.catalog.text("menu_settings")) { coordinator.selectCategory(.settings) }
+        } label: {
+            Image(systemName: needsAttention ? "exclamationmark.circle.fill" : "bolt.fill")
+                .foregroundStyle(needsAttention ? Color.orange : palette.secondaryAccent)
+                .frame(width: 25, height: 25).background(palette.elevated, in: Circle())
+        }
+        .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize()
+        .help(coordinator.catalog.text("quick_actions"))
     }
 
     private var expandedContent: some View {
@@ -201,7 +271,13 @@ public struct NotchRootView: View {
                     .padding(.horizontal, 26)
             }
 
-            // Full interactive header cleanly below the hardware notch / menu bar
+            if !display.metrics.hasHardwareNotch, let notice = coordinator.system.notice {
+                HStack {
+                    Image(systemName: notice.symbol)
+                    Text(coordinator.catalog.text(notice.key))
+                    if let level = notice.percent { Text(coordinator.catalog.format("power_level", level)) }
+                }.font(.caption).foregroundStyle(palette.secondaryAccent).padding(.top, 5)
+            }
             headerNavigationBar
                 .padding(.horizontal, 26)
                 .padding(.top, display.metrics.hasHardwareNotch ? 2 : 12)
@@ -229,14 +305,13 @@ public struct NotchRootView: View {
     private var hardwareNotchFlankInfo: some View {
         let cameraZoneWidth = display.metrics.closedWidth + 24
         return HStack(spacing: 0) {
-            // Left flank: brand mark + active live status
+
             HStack(spacing: 6) {
-                Circle()
-                    .fill(palette.accent)
-                    .frame(width: 6, height: 6)
-                Text(coordinator.catalog.text("app_name"))
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.foreground.opacity(0.92))
+                if coordinator.friendVisible { friend }
+                if let notice = coordinator.system.notice {
+                    Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
+                    Text(coordinator.catalog.text(notice.key)).font(.caption).foregroundStyle(palette.foreground)
+                }
                 if let status = leftFlankStatusText {
                     Text(status)
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -251,9 +326,12 @@ public struct NotchRootView: View {
             Color.clear
                 .frame(width: cameraZoneWidth)
 
-            // Right flank: passive live clock + pin indicator (reserved for future AI/media/weather telemetry)
+
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
+                if let level = coordinator.system.notice?.percent {
+                    Text(coordinator.catalog.format("power_level", level)).foregroundStyle(palette.secondaryAccent).font(.caption)
+                }
                 if coordinator.isPinned {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 8.5, weight: .semibold))
@@ -265,7 +343,6 @@ public struct NotchRootView: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .allowsHitTesting(false)
     }
 
     private var leftFlankStatusText: String? {
@@ -283,6 +360,7 @@ public struct NotchRootView: View {
     private var headerNavigationBar: some View {
         HStack(spacing: 6) {
             HStack(spacing: 5) {
+                if coordinator.friendVisible && !display.metrics.hasHardwareNotch { friend }
                 ForEach(coordinator.visibleCategories) { category in
                     let selected = coordinator.activeCategory == category
                     Button {
@@ -291,7 +369,7 @@ public struct NotchRootView: View {
                         HStack(spacing: 5) {
                             Image(systemName: category.systemImage)
                                 .font(.system(size: 10, weight: .semibold))
-                            if selected || (category != .settings && category != .shelf) {
+                            if selected {
                                 Text(coordinator.catalog.text(category.titleKey))
                                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                 .lineLimit(1)
@@ -303,6 +381,7 @@ public struct NotchRootView: View {
                         .background(selected ? palette.accent : palette.elevated, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(coordinator.catalog.text(category.titleKey))
                     .help(coordinator.catalog.text(category.titleKey))
                 }
             }
@@ -310,6 +389,7 @@ public struct NotchRootView: View {
             Spacer(minLength: 2)
 
             HStack(spacing: 6) {
+                quickMenu
                 Button {
                     coordinator.toggleLanguage()
                 } label: {

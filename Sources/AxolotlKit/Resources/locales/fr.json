@@ -261,5 +261,19 @@
   "limit_left": "%.0f %% disponibles",
   "limit_expired": "À actualiser",
   "limit_reset": "Réinitialisation",
-  "limit_time": "Relevé"
+  "limit_time": "Relevé",
+  "friend_setting": "Afficher le petit axolotl",
+  "hud_setting": "Volume et touches de luminosité",
+  "badge_setting": "Badges du Dock, dont Messages (Accessibilité)",
+  "badge_permission": "Autoriser dans Accessibilité",
+  "volume": "Volume",
+  "muted": "Muet",
+  "brighter": "Écran +",
+  "dimmer": "Écran -",
+  "ac_on": "Branché",
+  "ac_off": "Batterie",
+  "badge_new": "Message",
+  "quick_actions": "Actions rapides",
+  "shortcut_ok": "Exécuté",
+  "shortcut_error": "Échec"
 }

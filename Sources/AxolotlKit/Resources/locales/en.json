@@ -261,5 +261,19 @@
   "limit_left": "%.0f%% left",
   "limit_expired": "Refresh needed",
   "limit_reset": "Reset",
-  "limit_time": "Updated"
+  "limit_time": "Updated",
+  "friend_setting": "Show the little axolotl",
+  "hud_setting": "Volume and brightness keys",
+  "badge_setting": "Dock badges including Messages (Accessibility)",
+  "badge_permission": "Allow in Accessibility",
+  "volume": "Volume",
+  "muted": "Muted",
+  "brighter": "Brighter",
+  "dimmer": "Dimmer",
+  "ac_on": "Plugged in",
+  "ac_off": "Battery",
+  "badge_new": "Message",
+  "quick_actions": "Quick actions",
+  "shortcut_ok": "Done",
+  "shortcut_error": "Failed"
 }
