@@ -206,7 +206,7 @@
   "power": "Batterie",
   "power_level": "%d %%",
   "cal_usage": "Axolotl affiche les événements de vos calendriers dans l’encoche.",
-  "media_usage": "Axolotl pilote Musique ou Spotify et affiche le morceau sélectionné.",
+  "media_usage": "Axolotl pilote Musique, Spotify ou les médias de l’onglet actif de Safari.",
   "cat_media": "Lecteur",
   "media_local": "Fichiers",
   "media_music": "Musique",
@@ -361,5 +361,11 @@
   "book_restore": "Rétablir la taille précédente",
   "accent_color": "Couleur",
   "accent_default": "Par défaut",
-  "accent_choose": "Personnaliser"
+  "accent_choose": "Personnaliser",
+  "media_safari": "Safari",
+  "safari_auto": "Détecter les médias de l’onglet actif de Safari (JavaScript)",
+  "safari_access": "Safari nécessite Automatisation et « Autoriser JavaScript à partir d’événements Apple » dans ses réglages Développeur.",
+  "safari_hint": "Onglet actif de Safari · Les commandes suivent cet onglet.",
+  "safari_empty": "Lance un média dans l’onglet actif, puis clique sur Safari.",
+  "safari_pip_error": "Si Safari bloque l’incrustation, utilise le menu Page de Safari."
 }

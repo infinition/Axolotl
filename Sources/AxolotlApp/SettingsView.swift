@@ -115,6 +115,9 @@ public struct SettingsView: View {
                         title: coordinator.catalog.text("media_auto"),
                         isOn: Binding(get: { coordinator.media.detect }, set: { coordinator.media.detect = $0 }))
                     toggleRow(
+                        title: coordinator.catalog.text("safari_auto"),
+                        isOn: Binding(get: { coordinator.media.detectSafari }, set: { coordinator.media.detectSafari = $0 }))
+                    toggleRow(
                         title: coordinator.catalog.text("lyrics_auto_setting"),
                         isOn: Binding(get: { coordinator.media.automaticLyrics }, set: { coordinator.media.automaticLyrics = $0 }))
                     toggleRow(

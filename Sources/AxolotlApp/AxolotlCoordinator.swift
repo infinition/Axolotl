@@ -178,7 +178,7 @@ public final class AxolotlCoordinator: ObservableObject {
             let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
             let padding = rows > 0 || captions > 0 ? 6.0 : 0.0
             let extraHeight = rows * 22 + CGFloat(captions * 18) + padding
-            let sideSpace: CGFloat = media.hasTrack || visibleCategories.contains(.tools) ? 202 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
+            let sideSpace: CGFloat = media.safariVideo ? 252 : media.hasTrack || visibleCategories.contains(.tools) ? 202 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)
             let peek: CGFloat = effective == .peeking ? 8 : 0
             return CGSize(width: max(extraHeight > 0 ? 414 : 0, metrics.closedWidth + sideSpace) + peek,
                           height: metrics.closedHeight + extraHeight + peek)

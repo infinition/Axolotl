@@ -11,7 +11,7 @@ struct CoverView: View {
             if let cover = media.cover {
                 Image(nsImage: cover).resizable().scaledToFill()
             } else {
-                Image(systemName: media.hasVideo ? "film" : "music.note")
+                Image(systemName: media.hasVideo || media.safariVideo ? "film" : "music.note")
                     .font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
             }
         }
@@ -157,7 +157,9 @@ struct PlayerView: View {
                         .foregroundStyle(palette.accent)
                     icon("forward.fill", "media_next") { media.perform(.next) }
                     Spacer()
-                    if media.hasVideo {
+                    if media.safariVideo {
+                        icon(media.inPip ? "pip.exit" : "pip.enter", "media_pip") { media.perform(.pip) }
+                    } else if media.hasVideo {
                         icon("pip.enter", "media_pip") { media.showVideo(catalog: catalog); collapse() }
                     }
                     if media.source != .local {
@@ -192,7 +194,7 @@ struct PlayerView: View {
                     }
                 }
             }
-        } else { message("remote_hint") }
+        } else { message(media.source == .safari ? "safari_hint" : "remote_hint") }
     }
 
     @ViewBuilder private var lyricSheet: some View {

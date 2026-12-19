@@ -9,6 +9,11 @@ struct CompactPlayback: View {
 
     var body: some View {
         HStack(spacing: 5) {
+            if media.safariVideo {
+                Button { media.perform(.pip) } label: {
+                    Image(systemName: media.inPip ? "pip.exit" : "pip.enter").frame(width: 19, height: 24)
+                }.help(catalog.text("media_pip")).accessibilityLabel(catalog.text("media_pip"))
+            }
             Button { media.perform(.previous) } label: {
                 Image(systemName: "backward.fill").frame(width: 17, height: 24)
             }.help(catalog.text("media_prev"))

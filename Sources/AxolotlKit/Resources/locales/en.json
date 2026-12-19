@@ -206,7 +206,7 @@
   "power": "Battery",
   "power_level": "%d%%",
   "cal_usage": "Axolotl displays your calendar events in the notch.",
-  "media_usage": "Axolotl controls Music or Spotify and displays the selected track.",
+  "media_usage": "Axolotl controls Music, Spotify or media in the active Safari tab.",
   "cat_media": "Player",
   "media_local": "Files",
   "media_music": "Music",
@@ -361,5 +361,11 @@
   "book_restore": "Restore previous size",
   "accent_color": "Accent",
   "accent_default": "Default",
-  "accent_choose": "Custom"
+  "accent_choose": "Custom",
+  "media_safari": "Safari",
+  "safari_auto": "Detect media in the active Safari tab (JavaScript)",
+  "safari_access": "Allow Automation and enable “Allow JavaScript from Apple Events” in Safari Developer settings.",
+  "safari_hint": "Active Safari tab · Controls follow this tab.",
+  "safari_empty": "Start media in the active tab, then click Safari.",
+  "safari_pip_error": "If Safari blocks picture in picture, use the Safari Page menu."
 }
