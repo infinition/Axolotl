@@ -14,11 +14,22 @@ final class WeatherLayer {
     private var subscriptions = Set<AnyCancellable>()
     private var effect: WeatherEffect = .off
     private var ledges = [WeatherWindow]()
+    private var resumeAt: TimeInterval = 0
     private var lastFrame: TimeInterval = 0
     private var lastRefresh: TimeInterval = 0
 
     init() {
         let center = NSWorkspace.shared.notificationCenter
+        center.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, !self.panels.isEmpty else { return }
+                self.resumeAt = ProcessInfo.processInfo.systemUptime + 0.32
+                self.lastRefresh = 0
+                for panel in self.panels {
+                    (panel.contentView as? PrecipitationView)?.switchSpace()
+                }
+            }.store(in: &subscriptions)
         center.publisher(for: NSWorkspace.screensDidSleepNotification)
             .merge(with: center.publisher(for: NSWorkspace.sessionDidResignActiveNotification))
             .sink { [weak self] _ in self?.clear() }.store(in: &subscriptions)
@@ -75,6 +86,7 @@ final class WeatherLayer {
 
     private func advance() {
         let now = ProcessInfo.processInfo.systemUptime
+        guard now >= resumeAt else { lastFrame = now; return }
         let elapsed = now - lastRefresh
         let dragging = NSEvent.pressedMouseButtons != 0
         if elapsed > (dragging ? 0.075 : 0.85) {
@@ -97,7 +109,8 @@ final class WeatherLayer {
                 }
                 return WeatherWindow(id: id, frame: rect)
             }
-            if next != ledges {
+            if next != ledges || resumeAt > 0 {
+                resumeAt = 0
                 for panel in panels {
                     (panel.contentView as? PrecipitationView)?.update(next, interval: min(elapsed, 0.44))
                 }
@@ -126,12 +139,37 @@ private final class PrecipitationView: NSView {
     private lazy var field = WeatherPhysics(width: bounds.width, rain: rain)
     private var fragments = [WeatherPhysics.Fragment]()
 
+    private var switching = false
+    private var visibleIDs = Set<UInt32>()
+    private var spaces: [(Set<UInt32>, WeatherPhysics)] = []
+
+    func switchSpace() {
+        guard !switching else { return }
+        switching = true
+        fragments.removeAll()
+        if !visibleIDs.isEmpty {
+            spaces.removeAll { $0.0 == visibleIDs }
+            spaces.insert((visibleIDs, field), at: 0)
+            if spaces.count > 6 { spaces.removeLast() }
+        }
+        field = WeatherPhysics(width: bounds.width, rain: rain)
+        drops.removeAll { $0.landed }
+        needsDisplay = true
+    }
+
     func update(_ windows: [WeatherWindow], interval: Double) {
         let local = windows.compactMap { window -> WeatherWindow? in
             let rect = window.frame.offsetBy(dx: -offset.x, dy: -offset.y)
             guard rect.intersects(bounds), rect.minY > 0, rect.minY < bounds.height,
                   rect.width < bounds.width * 0.98 || rect.height < bounds.height * 0.87 else { return nil }
             return WeatherWindow(id: window.id, frame: rect)
+        }
+        visibleIDs = Set(local.map(\.id))
+        if switching {
+            switching = false
+            if let index = spaces.firstIndex(where: { $0.0 == visibleIDs }) {
+                field = spaces.remove(at: index).1
+            }
         }
         field.update(local, interval: interval)
     }
