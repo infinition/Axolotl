@@ -48,6 +48,7 @@ final class ToolsTests: XCTestCase {
         XCTAssertEqual(session.state, .waiting)
         XCTAssertEqual(session.resume, "codex resume \(id.lowercased())")
         XCTAssertNil(AgentSession(client: "codex", id: "invalid", event: "Stop"))
+        XCTAssertEqual(AgentSession(client: "cursor", id: id, event: "Stop")?.state, .done)
         XCTAssertNil(AgentSession(client: "unknown", id: id, event: "Stop"))
     }
 

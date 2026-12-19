@@ -5,6 +5,7 @@ struct AgentsView: View {
     @ObservedObject var store: AgentActivity
     let catalog: LocalizationCatalog
     let palette: AxolotlPalette
+    @State private var reviewFailed = false
     @State private var copied = false
 
     var body: some View {
@@ -19,14 +20,26 @@ struct AgentsView: View {
                             ForEach(store.sessions) { session in
                                 HStack {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(catalog.text("agent_" + session.client))
+                                        HStack {
+                                            Text(catalog.text("agent_" + session.client))
+                                            if let cost = session.cost { Text(cost, format: .currency(code: "USD").precision(.fractionLength(2...4))) }
+                                        }
+                                        if let tokens = session.tokens { Text(catalog.format("agent_tokens", tokens)) }
+                                        if let value = session.fiveHour { Text(catalog.format("agent_5h", 100 - value)) }
+                                        if let value = session.sevenDay { Text(catalog.format("agent_week", 100 - value)) }
+                                        if session.state == .waiting {
+                                            Button(catalog.text("agent_review")) { reviewFailed = !session.review() }
+                                                .foregroundStyle(palette.accent)
+                                        }
                                         Text(catalog.text("agent_" + session.state.rawValue))
                                             .foregroundStyle(session.state == .waiting ? palette.accent : palette.secondaryAccent)
                                     }
                                     Spacer()
                                     Text(session.date, style: .time).foregroundStyle(palette.muted)
+                                    if session.client != "cursor" {
                                     Button { copy(session.resume) } label: { Image(systemName: "doc.on.doc") }
                                         .help(catalog.text("agent_resume"))
+                                    }
                                     Button { store.dismiss(session.id) } label: { Image(systemName: "xmark") }
                                         .help(catalog.text("agent_dismiss"))
                                 }
@@ -35,10 +48,12 @@ struct AgentsView: View {
                         }
                     }
                     Menu(catalog.text(copied ? "agent_copied" : "agent_config")) {
-                        ForEach(["codex", "claude"], id: \.self) { client in
+                        ForEach(["codex", "claude", "cursor"], id: \.self) { client in
                             Button(catalog.text("agent_" + client)) { copyHooks(client) }
                         }
+                        Button(catalog.text("agent_statusline")) { copyHooks("claude", status: true) }
                     }.menuStyle(.borderlessButton)
+                    .alert(catalog.text("agent_review_fail"), isPresented: $reviewFailed) {}
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 9) {
@@ -91,14 +106,21 @@ struct AgentsView: View {
         }
     }
 
-    private func copyHooks(_ client: String) {
+    private func copyHooks(_ client: String, status: Bool = false) {
         let path = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/AxolotlSignal").path
         let command = "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "' " + client
         let events = ["UserPromptSubmit", "PermissionRequest", "PostToolUse", "Stop"] + (client == "codex" ? ["Interrupt"] : ["Notification"])
         let hooks = Dictionary(uniqueKeysWithValues: events.map {
             ($0, [["hooks": [["type": "command", "command": command]]]])
         })
-        if let data = try? JSONSerialization.data(withJSONObject: ["hooks": hooks], options: [.prettyPrinted, .sortedKeys]) {
+        var config: [String: Any] = ["hooks": hooks]
+        if client == "cursor" {
+            let names = ["beforeSubmitPrompt", "postToolUse", "stop"]
+            config = ["version": 1, "hooks": Dictionary(uniqueKeysWithValues: names.map { ($0, [["command": command]]) })]
+        } else if status {
+            config = ["statusLine": ["type": "command", "command": command]]
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys]) {
             copy(String(decoding: data, as: UTF8.self))
         }
     }

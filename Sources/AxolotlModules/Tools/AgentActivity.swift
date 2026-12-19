@@ -90,9 +90,21 @@ public struct AgentSession: Identifiable, Equatable {
     public let client: String
     public let state: State
     public let date: Date
+    var cost: Double?
+    var tokens: Int?
+    var fiveHour, sevenDay: Double?
+    var host: String?
+
+    @MainActor func review() -> Bool {
+        let trusted = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.microsoft.VSCode",
+                       "com.openai.codex", "com.anthropic.claudefordesktop", "com.todesktop.230313mzl4w4u92", "com.infinition.Axolotl"]
+        let preferred = host.flatMap { trusted.contains($0) ? $0 : nil }
+        let target = preferred ?? (client == "cursor" ? trusted[6] : client == "codex" ? trusted[4] : trusted[5])
+        return NSRunningApplication.runningApplications(withBundleIdentifier: target).first?.activate() ?? false
+    }
 
     public init?(client: String, id: String, event: String, date: Date = Date()) {
-        guard ["codex", "claude", "gemini"].contains(client), let uuid = UUID(uuidString: id) else { return nil }
+        guard ["codex", "claude", "gemini", "cursor"].contains(client), let uuid = UUID(uuidString: id) else { return nil }
         switch event {
         case "UserPromptSubmit", "PostToolUse": state = .working
         case "PermissionRequest", "Notification": state = .waiting
@@ -131,10 +143,16 @@ public final class AgentActivity: ObservableObject {
                 guard let self, let client = notification.object as? String,
                       let id = notification.userInfo?["id"] as? String,
                       let event = notification.userInfo?["event"] as? String,
-                      let session = AgentSession(client: client, id: id, event: event) else { return }
-                let previous = self.sessions.first { $0.id == session.id }
+                      var session = AgentSession(client: client, id: id, event: event == "Metrics" ? "PostToolUse" : event) else { return }
+                let previous = self.sessions.first { $0.id == session.id && $0.client == client }
+                if event == "Metrics", let previous { session = previous }
+                session.cost = notification.userInfo?["usd"] as? Double ?? previous?.cost
+                session.tokens = notification.userInfo?["tokens"] as? Int ?? previous?.tokens
+                session.host = notification.userInfo?["host"] as? String ?? previous?.host
+                session.fiveHour = notification.userInfo?["five_hour"] as? Double ?? previous?.fiveHour
+                session.sevenDay = notification.userInfo?["seven_day"] as? Double ?? previous?.sevenDay
                 self.sessions = [session] + self.sessions.filter { $0.id != session.id }.prefix(19)
-                if previous?.state != session.state { self.onSignal?(session.state) }
+                if event != "Metrics", previous?.state != session.state { self.onSignal?(session.state) }
             }
     }
 

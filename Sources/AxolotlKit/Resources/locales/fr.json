@@ -403,5 +403,12 @@
   "clips_help": "Texte, images et fichiers. Les 30 dernières copies restent sur ce Mac jusqu’à la fermeture.",
   "clips_copy": "Recopier",
   "convert_help": "Convertir dans Téléchargements",
-  "convert_fail": "Conversion impossible pour ce fichier."
+  "convert_fail": "Conversion impossible pour ce fichier.",
+  "agent_cursor": "Cursor",
+  "agent_statusline": "Claude Code, coût et quotas",
+  "agent_tokens": "%d jetons sur ce tour",
+  "agent_5h": "5 h · %.0f %% disponibles",
+  "agent_week": "7 j · %.0f %% disponibles",
+  "agent_review": "Vérifier dans l’app",
+  "agent_review_fail": "Ouvre le terminal ou l’app de la session pour vérifier la demande."
 }

@@ -403,5 +403,12 @@
   "clips_help": "Text, images and files. Up to 30 copies stay on this Mac until quit.",
   "clips_copy": "Copy again",
   "convert_help": "Convert to Downloads",
-  "convert_fail": "Unable to convert this file."
+  "convert_fail": "Unable to convert this file.",
+  "agent_cursor": "Cursor",
+  "agent_statusline": "Claude Code cost and limits",
+  "agent_tokens": "%d tokens this turn",
+  "agent_5h": "5 h · %.0f %% left",
+  "agent_week": "7 d · %.0f %% left",
+  "agent_review": "Review in app",
+  "agent_review_fail": "Open the session terminal or app to review this request."
 }
