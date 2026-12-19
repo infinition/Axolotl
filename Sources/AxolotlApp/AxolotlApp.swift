@@ -29,6 +29,7 @@ struct AxolotlApp: App {
             if coordinator.visibleCategories.contains(.tools) {
                 Divider()
                 Button(coordinator.catalog.text("tools_terminal")) { coordinator.openTool(.terminal) }
+                Button(coordinator.catalog.text("tools_clipboard")) { coordinator.openTool(.clipboard) }
                 Button(coordinator.catalog.text("tools_camera")) { coordinator.openTool(.camera) }
                 Button(coordinator.catalog.text("tools_shortcuts")) { coordinator.openTool(.shortcuts) }
                 ForEach(coordinator.discreet ? [] : coordinator.shortcutsStore.quickActions, id: \.self) { name in

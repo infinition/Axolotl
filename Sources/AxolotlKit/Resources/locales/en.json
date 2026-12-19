@@ -394,5 +394,14 @@
   "system_failure": "System playback or command unavailable.",
   "system_hint": "Start playback in Safari or a media app.",
   "media_system": "System",
-  "caption_bg": "Lyrics background opacity"
+  "caption_bg": "Lyrics background opacity",
+  "tools_clipboard": "Clipboard",
+  "clips_history": "In-memory history",
+  "clips_capture": "Add current copy",
+  "clips_paused": "Clipboard paused in discreet mode.",
+  "clips_search": "Search clipboard",
+  "clips_help": "Text, images and files. Up to 30 copies stay on this Mac until quit.",
+  "clips_copy": "Copy again",
+  "convert_help": "Convert to Downloads",
+  "convert_fail": "Unable to convert this file."
 }

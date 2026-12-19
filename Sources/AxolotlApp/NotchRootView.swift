@@ -639,6 +639,7 @@ public struct NotchRootView: View {
                 terminal: { AnyView(TerminalPane(workspace: coordinator.terminal, catalog: coordinator.catalog, palette: palette)) },
                 camera: { AnyView(MirrorPane(catalog: coordinator.catalog, palette: palette)) },
                 agents: coordinator.agents,
+                clips: coordinator.clips,
                 colorStore: coordinator.colorStore,
                 shortcutsStore: coordinator.shortcutsStore,
                 catalog: coordinator.catalog,

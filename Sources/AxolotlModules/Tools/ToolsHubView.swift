@@ -7,6 +7,7 @@ public enum ActiveToolTab: String, CaseIterable, Identifiable {
     case camera
     case terminal
     case agents
+    case clipboard
 
     public var id: String { rawValue }
 }
@@ -22,6 +23,7 @@ public struct ToolsHubView: View {
     private let camera: () -> AnyView
     @FocusState private var searching: Bool
     @Binding var selectedTab: ActiveToolTab
+    let clips: ClipboardHistory
     @ObservedObject var agents: AgentActivity
 
     public init(
@@ -29,6 +31,7 @@ public struct ToolsHubView: View {
         terminal: @escaping () -> AnyView,
         camera: @escaping () -> AnyView,
         agents: AgentActivity,
+        clips: ClipboardHistory,
         colorStore: ColorPickerStore,
         shortcutsStore: ShortcutsStore,
         catalog: LocalizationCatalog,
@@ -39,6 +42,7 @@ public struct ToolsHubView: View {
         self.camera = camera
         self._selectedTab = selectedTab
         self.agents = agents
+        self.clips = clips
         self.colorStore = colorStore
         self.shortcutsStore = shortcutsStore
         self.catalog = catalog
@@ -61,6 +65,7 @@ public struct ToolsHubView: View {
                 )
                 toolPill(title: catalog.text("tools_terminal"), icon: "terminal", tab: .terminal)
                 toolPill(title: catalog.text("tools_camera"), icon: "camera", tab: .camera)
+                toolPill(title: catalog.text("tools_clipboard"), icon: "clipboard", tab: .clipboard)
                 toolPill(title: catalog.text("tools_agents"), icon: "cpu", tab: .agents)
                 Spacer()
             }
@@ -73,6 +78,7 @@ public struct ToolsHubView: View {
                     .font(.caption).foregroundStyle(palette.muted)
             case .terminal: terminal()
             case .camera: camera()
+            case .clipboard: ClipboardPane(store: clips, catalog: catalog, palette: palette)
             case .agents: AgentsView(store: agents, catalog: catalog, palette: palette)
             }
 
@@ -103,10 +109,13 @@ public struct ToolsHubView: View {
                 shortcutsStore.loadIfNeeded()
             }
         } label: {
-            Label(title, systemImage: icon)
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                if selectedTab == tab || tab != .clipboard && tab != .camera { Text(title).lineLimit(1) }
+            }.help(title).accessibilityLabel(title)
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(selectedTab == tab ? palette.onAccent : palette.foreground.opacity(0.85))
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 7)
                 .padding(.vertical, 5)
                 .background(selectedTab == tab ? palette.accentFill : palette.elevated, in: Capsule())
         }

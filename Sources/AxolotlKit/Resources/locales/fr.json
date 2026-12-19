@@ -394,5 +394,14 @@
   "system_failure": "Commande ou lecture système indisponible.",
   "system_hint": "Lance une lecture dans Safari ou une application multimédia.",
   "media_system": "Système",
-  "caption_bg": "Opacité du fond des paroles"
+  "caption_bg": "Opacité du fond des paroles",
+  "tools_clipboard": "Presse-papiers",
+  "clips_history": "Historique en mémoire",
+  "clips_capture": "Ajouter la copie actuelle",
+  "clips_paused": "Historique suspendu en mode discret.",
+  "clips_search": "Rechercher une copie",
+  "clips_help": "Texte, images et fichiers. Les 30 dernières copies restent sur ce Mac jusqu’à la fermeture.",
+  "clips_copy": "Recopier",
+  "convert_help": "Convertir dans Téléchargements",
+  "convert_fail": "Conversion impossible pour ce fichier."
 }

@@ -62,6 +62,7 @@ public final class AxolotlCoordinator: ObservableObject {
             syncWindowGeometry()
         }
     }
+    let clips = ClipboardHistory()
     let agents = AgentActivity()
     let upcoming = UpcomingStore()
     let media = MediaStore()
@@ -143,6 +144,7 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published var discreet = UserDefaults.standard.bool(forKey: "appearance.discreet") {
         didSet {
             UserDefaults.standard.set(discreet, forKey: "appearance.discreet")
+            clips.suspended = discreet || !visibleCategories.contains(.tools)
             if discreet { collapse(force: true) }
             syncWindowGeometry()
         }
@@ -326,6 +328,7 @@ public final class AxolotlCoordinator: ObservableObject {
         activity.start()
         system.start()
         upcoming.enabled = visibleCategories.contains(.today)
+        clips.suspended = discreet || !visibleCategories.contains(.tools)
         media.detectionEnabled = visibleCategories.contains(.media)
         upcoming.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
             self?.objectWillChange.send()
@@ -513,7 +516,7 @@ public final class AxolotlCoordinator: ObservableObject {
                 let task = DispatchWorkItem { [weak self] in
                     guard let self, let target else { return }
                     if self.windowController.currentPointerZone(for: target) == .insideNotch {
-                        guard !self.discreet, self.activeCategory != .tools || self.toolTab != .terminal else { return }
+                        guard !self.discreet, self.activeCategory != .tools || ![.terminal, .clipboard, .agents].contains(self.toolTab) else { return }
                         self.expand(to: self.activeCategory, on: target)
                     }
                 }
@@ -630,6 +633,7 @@ public final class AxolotlCoordinator: ObservableObject {
             preferences.enabledCategories.insert(category, at: 0)
         }
         upcoming.enabled = visibleCategories.contains(.today)
+        clips.suspended = discreet || !visibleCategories.contains(.tools)
         media.detectionEnabled = visibleCategories.contains(.media)
         persistPreferences()
         syncWindowGeometry()
@@ -659,7 +663,7 @@ public final class AxolotlCoordinator: ObservableObject {
             let size = contentSize(for: state.metrics, state: effective)
             let needsKeyboard = effective == .expanded && (
                 (activeCategory == .arcade && ["hangman", "pearls", "cenote", "checkers", "battleship"].contains(activeGameID ?? "")) ||
-                (activeCategory == .tools && (toolTab == .terminal || focusShortcuts))
+                (activeCategory == .tools && (toolTab == .terminal || toolTab == .clipboard || focusShortcuts))
             )
             windowController.updatePanel(
                 displayID: id,

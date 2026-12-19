@@ -52,6 +52,7 @@ public struct ShelfView: View {
                 .buttonStyle(.plain)
 
                 if !store.items.isEmpty {
+                    ConversionMenu(store: store, catalog: catalog)
                     Button {
                         store.shareViaAirDrop()
                     } label: {
