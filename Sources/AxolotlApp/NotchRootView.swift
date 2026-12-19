@@ -538,6 +538,10 @@ public struct NotchRootView: View {
             }
         case .today:
             TodayView(activity: coordinator.activity, upcoming: coordinator.upcoming, catalog: coordinator.catalog, palette: palette)
+        case .books:
+            LibraryPane(library: coordinator.library, catalog: coordinator.catalog, palette: palette) {
+                coordinator.collapse(force: true)
+            }
         case .shelf:
             ShelfView(
                 store: coordinator.shelfStore,

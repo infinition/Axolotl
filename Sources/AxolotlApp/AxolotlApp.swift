@@ -22,6 +22,9 @@ struct AxolotlApp: App {
             Button(coordinator.catalog.text(coordinator.isPinned ? "menu_unpin" : "menu_pin")) {
                 coordinator.togglePin()
             }
+            if coordinator.visibleCategories.contains(.books) {
+                Button(coordinator.catalog.text("cat_books")) { coordinator.expand(to: .books) }
+            }
             Toggle(coordinator.catalog.text("discreet"), isOn: $coordinator.discreet)
             if coordinator.visibleCategories.contains(.tools) {
                 Divider()

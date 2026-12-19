@@ -21,8 +21,8 @@ final class AgendaTests: XCTestCase {
     func testAgendaPreferenceSurvivesUpgradeAndOptOut() throws {
         let data = Data(#"{"enabledCategories":["arcade","tools","tools"]}"#.utf8)
         var prefs = try JSONDecoder().decode(AxolotlPreferences.self, from: data)
-        XCTAssertEqual(prefs.enabledCategories, [.arcade, .media, .today, .tools])
-        prefs.enabledCategories.removeAll { $0 == .today }
+        XCTAssertEqual(prefs.enabledCategories, [.arcade, .media, .today, .books, .tools])
+        prefs.enabledCategories.removeAll { $0 == .today || $0 == .books }
         prefs.gesturesEnabled = false
         XCTAssertEqual(try JSONDecoder().decode(AxolotlPreferences.self, from: JSONEncoder().encode(prefs)), prefs)
     }

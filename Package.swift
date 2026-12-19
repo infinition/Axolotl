@@ -40,7 +40,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AxolotlTests",
-            dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules"]
+            dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules", "ZIPFoundation"]
         )
     ]
 )

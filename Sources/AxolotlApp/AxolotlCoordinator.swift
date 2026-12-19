@@ -27,6 +27,7 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var dropletSag: CGFloat = 0
     @Published public var swipeSkew: CGFloat = 0
 
+    let library = BookLibrary()
     let terminal = TerminalWorkspace()
     @Published var toolTab = ActiveToolTab.shortcuts {
         didSet {
@@ -191,6 +192,8 @@ public final class AxolotlCoordinator: ObservableObject {
                 if toolTab == .terminal { return CGSize(width: 660, height: 510 + topClearance) }
                 if toolTab == .camera { return CGSize(width: width, height: 435 + topClearance) }
                 return CGSize(width: width, height: 360 + topClearance)
+            case .books:
+                return CGSize(width: 638, height: 478 + topClearance)
             case .shelf:
                 return CGSize(width: width, height: 282 + topClearance)
             }

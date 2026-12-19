@@ -6,6 +6,7 @@ public enum AxolotlCategory: String, CaseIterable, Codable, Identifiable, Sendab
     case media
     case today
     case shelf
+    case books
     case tools
     case settings
 
@@ -20,6 +21,7 @@ public enum AxolotlCategory: String, CaseIterable, Codable, Identifiable, Sendab
         case .arcade: "gamecontroller.fill"
         case .media: "music.note"
         case .today: "calendar"
+        case .books: "books.vertical.fill"
         case .shelf: "tray.and.arrow.down.fill"
         case .tools: "wand.and.stars"
         case .settings: "slider.horizontal.3"
@@ -93,6 +95,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
     public var enableHalo: Bool
     public var enableLiquidElasticity: Bool
     public var openOnHover: Bool
+    public var libraryVersion = 1
     public var gesturesEnabled = true
     public var gameSoundsEnabled: Bool
     public var enabledCategories: [AxolotlCategory]
@@ -104,7 +107,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         enableLiquidElasticity: Bool = true,
         openOnHover: Bool = true,
         gameSoundsEnabled: Bool = true,
-        enabledCategories: [AxolotlCategory] = [.arcade, .media, .today, .shelf, .tools, .settings]
+        enabledCategories: [AxolotlCategory] = [.arcade, .media, .today, .shelf, .books, .tools, .settings]
     ) {
         self.language = language
         self.theme = theme
@@ -121,6 +124,7 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         case enableHalo
         case enableLiquidElasticity
         case openOnHover
+        case libraryVersion
         case gesturesEnabled
         case gameSoundsEnabled
         case enabledCategories
@@ -142,6 +146,9 @@ public struct AxolotlPreferences: Codable, Equatable, Sendable {
         }
         if !container.contains(.gesturesEnabled), enabledCategories.contains(.tools), !enabledCategories.contains(.media) {
             enabledCategories.insert(.media, at: enabledCategories.firstIndex(of: .today) ?? 0)
+        }
+        if !container.contains(.libraryVersion), enabledCategories.contains(.tools), !enabledCategories.contains(.books) {
+            enabledCategories.insert(.books, at: enabledCategories.firstIndex(of: .tools) ?? 0)
         }
         var seen = Set<AxolotlCategory>()
         enabledCategories = enabledCategories.filter { seen.insert($0).inserted }
