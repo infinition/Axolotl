@@ -348,5 +348,8 @@
   "book_pin": "Keep on top",
   "book_close": "Close book",
   "book_page": "Page",
-  "book_opacity": "Page opacity"
+  "book_opacity": "Page opacity",
+  "banner_setting": "Relay Messages and FaceTime banners (Accessibility)",
+  "banner_message": "Messages",
+  "banner_call": "FaceTime call"
 }

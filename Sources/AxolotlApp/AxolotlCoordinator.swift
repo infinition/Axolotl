@@ -146,7 +146,7 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     var hasCompactStatus: Bool {
-        system.notice != nil || system.firstUnread != nil ||
+        system.notice != nil || (!discreet && (system.banner != nil || system.firstUnread != nil)) ||
             (visibleCategories.contains(.tools) && agents.priority?.state == .waiting) ||
             (media.hasTrack && (activity.end != nil || activity.paused != nil || activity.done))
     }
@@ -400,7 +400,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func expand(to category: AxolotlCategory? = nil, on displayID: String? = nil) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
-        if expansionState != .expanded && system.badges { system.refreshDock() }
+        if expansionState != .expanded && (system.badges || system.banners) { system.refreshDock() }
         if let category, visibleCategories.contains(category) {
             if category != .arcade && activeGameID != nil { setActiveGame(nil) }
             activeCategory = category

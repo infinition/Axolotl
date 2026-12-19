@@ -28,6 +28,17 @@ final class SystemIndicators: ObservableObject {
         }
     }
 
+    @Published private(set) var banner: BannerKind?
+    @Published var banners = UserDefaults.standard.bool(forKey: "banners.enabled") {
+        didSet {
+            UserDefaults.standard.set(banners, forKey: "banners.enabled")
+            if !banners { banner = nil; clearBanner?.cancel() }
+            refreshDock(prompt: banners)
+        }
+    }
+    private let relay = BannerObserver()
+    private var clearBanner: Task<Void, Never>?
+
     private var dismiss: Task<Void, Never>?
     private var keyMonitor: Any?
     private var localMonitor: Any?
@@ -41,6 +52,15 @@ final class SystemIndicators: ObservableObject {
     var firstUnread: String? { Self.apps.first { unread[$0] != nil } }
 
     func start() {
+        relay.onBanner = { [weak self] kind in
+            guard let self, self.banners, self.banner != kind else { return }
+            self.banner = kind
+            self.clearBanner?.cancel()
+            self.clearBanner = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(kind == .call ? 10 : 5))
+                if !Task.isCancelled { self?.banner = nil }
+            }
+        }
         updateHardware()
         refreshDock()
         let center = NSWorkspace.shared.notificationCenter
@@ -51,7 +71,7 @@ final class SystemIndicators: ObservableObject {
             .sink { [weak self] _ in self?.refreshDock() }.store(in: &subscriptions)
         center.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] _ in
-                guard let self, self.badges, self.needsAccess else { return }
+                guard let self, self.needsAccess else { return }
                 if AXIsProcessTrusted() { self.refreshDock() }
             }.store(in: &subscriptions)
     }
@@ -156,10 +176,16 @@ final class SystemIndicators: ObservableObject {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(dockObserver), .commonModes)
             self.dockObserver = nil
         }
-        guard badges else { unread = [:]; needsAccess = false; return }
+        guard badges || banners else {
+            relay.attach(enabled: false)
+            unread = [:]; needsAccess = false
+            return
+        }
         let options = ["AXTrustedCheckOptionPrompt": prompt] as CFDictionary
-        guard AXIsProcessTrustedWithOptions(options) else { needsAccess = true; unread = [:]; return }
-        needsAccess = false
+        let trusted = AXIsProcessTrustedWithOptions(options)
+        relay.attach(enabled: trusted && banners)
+        needsAccess = !trusted
+        guard trusted && badges else { unread = [:]; return }
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return }
         let root = AXUIElementCreateApplication(dock.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.1)

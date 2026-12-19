@@ -115,6 +115,8 @@ public struct SettingsView: View {
                         title: coordinator.catalog.text("badge_setting"),
                         isOn: Binding(
                             get: { coordinator.system.badges }, set: { coordinator.system.badges = $0 }))
+                    toggleRow(title: coordinator.catalog.text("banner_setting"),
+                              isOn: Binding(get: { coordinator.system.banners }, set: { coordinator.system.banners = $0 }))
                     if coordinator.system.needsAccess {
                         Button(coordinator.catalog.text("badge_permission")) {
                             if let url = URL(

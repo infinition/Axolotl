@@ -348,5 +348,8 @@
   "book_pin": "Garder au premier plan",
   "book_close": "Fermer le livre",
   "book_page": "Page",
-  "book_opacity": "Opacité des pages"
+  "book_opacity": "Opacité des pages",
+  "banner_setting": "Relayer les bannières Messages et FaceTime (Accessibilité)",
+  "banner_message": "Messages",
+  "banner_call": "Appel FaceTime"
 }

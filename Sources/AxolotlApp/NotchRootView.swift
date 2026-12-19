@@ -230,7 +230,9 @@ public struct NotchRootView: View {
                         .foregroundStyle(.orange)
                 }
             }
-            if let id = coordinator.system.firstUnread {
+            if !coordinator.discreet, let banner = coordinator.system.banner {
+                bannerButton(banner)
+            } else if !coordinator.discreet, let id = coordinator.system.firstUnread {
                 Button { openApp(id) } label: {
                     Label(coordinator.system.unread[id] ?? "", systemImage: id == "com.apple.mail" ? "envelope.fill" : "bubble.left.fill")
                 }
@@ -265,6 +267,14 @@ public struct NotchRootView: View {
         .padding(.horizontal, 16)
         .font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.foreground)
         .buttonStyle(.plain)
+    }
+
+    private func bannerButton(_ banner: BannerKind) -> some View {
+        Button { openApp(banner.appID) } label: {
+            Label(coordinator.catalog.text(banner.key), systemImage: banner.symbol)
+                .font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                .foregroundStyle(palette.secondaryAccent)
+        }.buttonStyle(.plain)
     }
 
     private func openApp(_ id: String) {
@@ -333,7 +343,9 @@ public struct NotchRootView: View {
                     .padding(.horizontal, 26)
             }
 
-            if !display.metrics.hasHardwareNotch, let notice = coordinator.system.notice {
+            if !display.metrics.hasHardwareNotch, !coordinator.discreet, let banner = coordinator.system.banner {
+                bannerButton(banner).padding(.top, 5)
+            } else if !display.metrics.hasHardwareNotch, let notice = coordinator.system.notice {
                 HStack {
                     Image(systemName: notice.symbol)
                     Text(coordinator.catalog.text(notice.key))
@@ -385,11 +397,13 @@ public struct NotchRootView: View {
 
             HStack(spacing: 6) {
                 if coordinator.friendVisible { friend }
-                if let notice = coordinator.system.notice {
+                if !coordinator.discreet, let banner = coordinator.system.banner {
+                    bannerButton(banner)
+                } else if let notice = coordinator.system.notice {
                     Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
                     Text(coordinator.catalog.text(notice.key)).font(.caption).foregroundStyle(palette.foreground)
                 }
-                if coordinator.system.notice == nil, let status = leftFlankStatusText {
+                if coordinator.system.notice == nil, coordinator.system.banner == nil, let status = leftFlankStatusText {
                     Text(status)
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.secondaryAccent)
