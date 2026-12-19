@@ -270,9 +270,14 @@ public struct NotchRootView: View {
             }
             if !coordinator.discreet {
                 ForEach(coordinator.system.unread.keys.sorted().filter { $0 != coordinator.system.banner?.appID }.prefix(3), id: \.self) { id in
-                Button { openApp(id) } label: {
-                    Label(coordinator.system.unread[id] ?? "", systemImage: id == "com.apple.mail" ? "envelope.fill" : "bubble.left.fill")
-                }
+                    Button { openApp(id) } label: {
+                        HStack(spacing: 3) {
+                            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 16, height: 16)
+                            } else { Image(systemName: "bell.badge.fill") }
+                            Text(coordinator.system.unread[id] ?? "")
+                        }
+                    }
                 }
             }
             if coordinator.media.hasTrack && (coordinator.activity.end != nil || coordinator.activity.paused != nil || coordinator.activity.done) {
@@ -359,7 +364,7 @@ public struct NotchRootView: View {
                 }
             }
             Divider()
-            ForEach(SystemIndicators.apps, id: \.self) { id in
+            ForEach(coordinator.discreet ? [] : SystemIndicators.apps, id: \.self) { id in
                 if let value = coordinator.system.unread[id], let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
                     Button(FileManager.default.displayName(atPath: url.path) + " · " + value) { openApp(id) }
                 }

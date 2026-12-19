@@ -14,7 +14,7 @@ struct CompactPlayback: View {
             }.help(catalog.text("media_prev"))
             Button { media.perform(.toggle) } label: {
                 if media.playing {
-                    TimelineView(.animation(minimumInterval: 1 / 12, paused: reduceMotion)) { tick in
+                    TimelineView(.animation(minimumInterval: 1 / 10, paused: reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled)) { tick in
                         let time = tick.date.timeIntervalSinceReferenceDate
                         HStack(spacing: 2) {
                             ForEach(0..<5, id: \.self) { i in

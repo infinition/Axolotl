@@ -59,7 +59,7 @@ final class MediaStore: ObservableObject {
     private var cachedLyrics: [(title: String, artist: String, duration: Double, lyrics: Lyrics)] = []
 
     private func loadAutomaticLyrics() {
-        guard automaticLyrics, hasTrack, !hasVideo, source != .system, !importedLyrics else { return }
+        guard automaticLyrics, hasTrack, !hasVideo, (source != .system || latest?.owner == MusicSource.music.bundleID || latest?.owner == MusicSource.spotify.bundleID), !importedLyrics else { return }
         showLyrics = true
         guard lyrics.cues.isEmpty, !artist.isEmpty else { return }
         if let match = cachedLyrics.first(where: { $0.title == title && $0.artist == artist && abs($0.duration - duration) < 1 }) {
@@ -83,6 +83,7 @@ final class MediaStore: ObservableObject {
 
     private func configureDetection() {
         detectionObservers.removeAll()
+        guard detectionEnabled else { system.stop(); latest = nil; return }
         system.onUpdate = { [weak self] item in self?.receive(item) }
         system.onFailure = { [weak self] in
             if self?.source == .system { self?.problem = "system_failure" }
@@ -157,12 +158,14 @@ final class MediaStore: ObservableObject {
             album = item.album ?? ""
             systemName = NSRunningApplication.runningApplications(withBundleIdentifier: item.owner).first?.localizedName ?? item.owner
             showLyrics = false
+            duration = item.duration ?? 0
+            loadAutomaticLyrics()
         }
         if let bytes = item.artworkData, changed || bytes != prior?.artworkData || cover == nil {
             cover = NSImage(data: bytes)
         }
         if problem == "system_failure" { problem = nil }
-        if duration != item.duration ?? 0 { duration = item.duration ?? 0 }
+        if duration != (item.duration ?? 0) { duration = item.duration ?? 0 }
         playbackRate = item.playbackRate ?? 1
         start = .now
         offset = item.position(at: start)
@@ -230,9 +233,9 @@ final class MediaStore: ObservableObject {
     }
 
     func stop() {
-        if source == .system { dismissed = title }
+        if source != .local { dismissed = title }
         manual = false
-        if !detectSystem { system.stop() }
+        if !detectSystem { system.stop(); latest = nil }
         externalTask?.cancel()
         sourceObservers.removeAll()
         playbackObservers.removeAll()

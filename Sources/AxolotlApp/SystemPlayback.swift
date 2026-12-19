@@ -38,7 +38,9 @@ final class SystemPlayback {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             var buffer = Data()
             var oversized = false
-            while let chunk = try? handle.read(upToCount: 65536), !chunk.isEmpty {
+            while true {
+                let chunk = handle.availableData
+                guard !chunk.isEmpty else { break }
                 buffer.append(chunk)
                 while let newline = buffer.firstIndex(of: 10) {
                     if !oversized {

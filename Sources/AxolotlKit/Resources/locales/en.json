@@ -432,5 +432,6 @@
   "game_hunter_subtitle": "Dodge the paw below the notch. Stop from the Axolotl menu.",
   "game_climb_title": "Hide and seek",
   "game_climb_subtitle": "Switch apps to make it jump. Stop from the Axolotl menu.",
-  "pet_stop": "Stop desktop companion game"
+  "pet_stop": "Stop desktop companion game",
+  "audio_usage": "Pulse uses Mac audio to detect beats. No sound is stored."
 }

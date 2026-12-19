@@ -432,5 +432,6 @@
   "game_hunter_subtitle": "Évite la patte sous l’encoche. Arrêt depuis le menu Axolotl.",
   "game_climb_title": "Cache-cache",
   "game_climb_subtitle": "Change d’app pour le faire sauter. Arrêt depuis le menu Axolotl.",
-  "pet_stop": "Arrêter le jeu de bureau animé"
+  "pet_stop": "Arrêter le jeu de bureau animé",
+  "audio_usage": "Pulsations utilise le son du Mac pour détecter les temps. Aucun son n’est conservé."
 }

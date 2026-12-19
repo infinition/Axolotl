@@ -33,6 +33,12 @@ final class WeatherLayer {
         center.publisher(for: NSWorkspace.screensDidSleepNotification)
             .merge(with: center.publisher(for: NSWorkspace.sessionDidResignActiveNotification))
             .sink { [weak self] _ in self?.clear() }.store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, !self.panels.isEmpty else { return }
+                self.scheduleFrames()
+            }.store(in: &subscriptions)
         center.publisher(for: NSWorkspace.screensDidWakeNotification)
             .merge(with: center.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification),
                    NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
@@ -76,6 +82,11 @@ final class WeatherLayer {
         }
         lastFrame = ProcessInfo.processInfo.systemUptime
         lastRefresh = 0
+        scheduleFrames()
+    }
+
+    private func scheduleFrames() {
+        timer?.invalidate()
         let tick = Timer(timeInterval: 1 / (ProcessInfo.processInfo.isLowPowerModeEnabled ? 15 : 24), repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.advance() }
         }

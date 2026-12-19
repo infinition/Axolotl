@@ -59,17 +59,17 @@ struct PlayerView: View {
                         if !active { media.connect(source) }
                         else if source != .local { media.perform(.read) }
                     } label: {
-                        Text(active && source == .system && !media.systemName.isEmpty ? media.systemName : catalog.text("media_" + source.rawValue)).lineLimit(1).frame(maxWidth: 90)
-                            .padding(.horizontal, 11).padding(.vertical, 6)
+                        Text(active && source == .system && !media.systemName.isEmpty ? media.systemName : catalog.text("media_" + source.rawValue)).lineLimit(1).minimumScaleFactor(0.82)
+                            .padding(.horizontal, 8).padding(.vertical, 6)
                             .foregroundStyle(active ? palette.onAccent : palette.foreground)
                             .background(active ? palette.accentFill : palette.elevated, in: Capsule())
                     }
                 }
                 Spacer()
                 Toggle(catalog.text("lyrics_auto"), isOn: $media.automaticLyrics)
-                    .toggleStyle(.switch).controlSize(.mini).help(catalog.text("lyrics_auto_setting"))
+                    .toggleStyle(.switch).controlSize(.mini).fixedSize().help(catalog.text("lyrics_auto_setting"))
                 Button { media.pick(catalog: catalog); if media.hasVideo { collapse() } } label: {
-                    Label(catalog.text("media_open"), systemImage: "folder.badge.plus")
+                    Label(catalog.text("media_open"), systemImage: "folder.badge.plus").labelStyle(.iconOnly).help(catalog.text("media_open"))
                 }
                 .foregroundStyle(palette.secondaryAccent)
                 if media.hasTrack || media.source != .local {
