@@ -28,6 +28,10 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var swipeSkew: CGFloat = 0
 
     @Published var toolTab = ActiveToolTab.colorPicker
+    private let weather = WeatherLayer()
+    @Published var effect: WeatherEffect = .off {
+        didSet { weather.display(effect) }
+    }
     let system = SystemIndicators()
     @Published var friendVisible = !UserDefaults.standard.bool(forKey: "friend.hidden") {
         didSet {
@@ -113,6 +117,11 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func contentSize(for metrics: NotchScreenMetrics, state: NotchExpansionState? = nil) -> CGSize {
+        let design = designSize(for: metrics, state: state)
+        return metrics.fittedSize(design)
+    }
+
+    func designSize(for metrics: NotchScreenMetrics, state: NotchExpansionState? = nil) -> CGSize {
         let effective = state ?? expansionState
         let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
         switch effective {
@@ -148,7 +157,9 @@ public final class AxolotlCoordinator: ObservableObject {
                 return CGSize(width: width, height: 282 + topClearance)
             case .media:
                 return CGSize(width: width, height: 394 + topClearance)
-            case .today, .tools, .settings:
+            case .settings:
+                return CGSize(width: width, height: 463 + topClearance)
+            case .today, .tools:
                 return CGSize(width: width, height: 360 + topClearance)
             case .shelf:
                 return CGSize(width: width, height: 282 + topClearance)

@@ -54,7 +54,10 @@ public struct NotchRootView: View {
         ZStack(alignment: .top) {
             Color.clear
 
+            let design = coordinator.designSize(for: display.metrics, state: effectiveState)
             notchContainer
+                .frame(width: design.width, height: design.height, alignment: .top)
+                .scaleEffect(contentSize.width / max(1, design.width), anchor: .top)
                 .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
                 .background(notchSurface)
                 .clipShape(liquidShape)
@@ -312,7 +315,7 @@ public struct NotchRootView: View {
                     Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
                     Text(coordinator.catalog.text(notice.key)).font(.caption).foregroundStyle(palette.foreground)
                 }
-                if let status = leftFlankStatusText {
+                if coordinator.system.notice == nil, let status = leftFlankStatusText {
                     Text(status)
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.secondaryAccent)

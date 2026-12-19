@@ -148,7 +148,7 @@
   "tarot_topic_general": "General",
   "tarot_topic_love": "Relationships",
   "tarot_topic_career": "Work",
-  "tarot_topic_spiritual": "Inner life",
+  "tarot_topic_spiritual": "Spiritual",
   "hangman_new_word": "New word",
   "hangman_streak": "Streak: %d",
   "hangman_best": "Best: %d",
@@ -167,8 +167,8 @@
   "settings_theme_glass": "Liquid Glass",
   "settings_theme_warm": "Warm Ink",
   "settings_effects": "Liquid & Halo",
-  "settings_halo_toggle": "Reactive halo ripple",
-  "settings_liquid_toggle": "Liquid droplet elasticity",
+  "settings_halo_toggle": "Ripple and reactive glow",
+  "settings_liquid_toggle": "Notch elasticity",
   "settings_hover_toggle": "Open on hover",
   "settings_sounds_toggle": "Game sound effects",
   "settings_modules": "Active modules",
@@ -275,5 +275,9 @@
   "badge_new": "Message",
   "quick_actions": "Quick actions",
   "shortcut_ok": "Done",
-  "shortcut_error": "Failed"
+  "shortcut_error": "Failed",
+  "effects_title": "Desktop",
+  "effects_off": "Off",
+  "effects_snow": "Snow",
+  "effects_rain": "Rain"
 }

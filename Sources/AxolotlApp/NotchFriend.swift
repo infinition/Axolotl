@@ -19,7 +19,7 @@ struct NotchFriend: View {
             Canvas { context, size in
                 let t = reduced ? 0 : tick.date.timeIntervalSinceReferenceDate
                 let beat = sin(t * (music ? 5.2 : 2.8))
-                let happy = petting || mood == .success || mood == .drop
+                let happy = mood == .success || mood == .drop || (petting && beat > 0.6)
                 let alert = waiting || mood == .alert
                 let scale = min(size.width / 110, size.height / 72)
                 context.translateBy(x: size.width / 2, y: size.height / 2)
@@ -76,8 +76,8 @@ struct NotchFriend: View {
                     smile.addQuadCurve(to: CGPoint(x: 7, y: 6), control: CGPoint(x: 0, y: happy ? 20 : 13))
                     context.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
-                if happy || music || alert {
-                    let symbol = alert ? "exclamationmark.circle.fill" : (happy ? "heart.fill" : "music.note")
+                if happy || petting || music || alert {
+                    let symbol = alert ? "exclamationmark.circle.fill" : (happy || petting ? "heart.fill" : "music.note")
                     context.draw(Image(systemName: symbol), in: CGRect(x: 35, y: -33, width: 15, height: 15))
                 }
             }

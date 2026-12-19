@@ -81,4 +81,16 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(frame.midX, 720, accuracy: 1)
         XCTAssertEqual(frame.maxY, 900, accuracy: 1)
     }
+
+    func testCompactDisplayPreservesAspectAndClearance() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: -400, y: 0, width: 400, height: 320),
+            safeAreaTop: 0, auxLeft: nil, auxRight: nil
+        )
+        let size = metrics.fittedSize(CGSize(width: 564, height: 463))
+        XCTAssertLessThanOrEqual(size.width, 388)
+        XCTAssertLessThanOrEqual(size.height, 286)
+        XCTAssertEqual(size.width / size.height, 564.0 / 463, accuracy: 0.001)
+        XCTAssertEqual(metrics.fittedSize(.zero), .zero)
+    }
 }

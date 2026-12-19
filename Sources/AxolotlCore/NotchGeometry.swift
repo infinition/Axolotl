@@ -80,6 +80,14 @@ public struct NotchScreenMetrics: Equatable, Sendable {
         }
     }
 
+    public func fittedSize(_ design: CGSize) -> CGSize {
+        guard design.width > 0, design.height > 0 else { return .zero }
+        let width = max(1, screenFrame.width - 12)
+        let height = max(1, screenFrame.height - 28 - topInset)
+        let factor = min(1, width / design.width, height / design.height)
+        return CGSize(width: design.width * factor, height: design.height * factor)
+    }
+
     public func collapsedNotchRect() -> CGRect {
         let bottomY = screenFrame.maxY - topInset
         return CGRect(

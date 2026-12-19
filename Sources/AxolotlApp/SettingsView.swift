@@ -7,130 +7,163 @@ public struct SettingsView: View {
 
     public var body: some View {
         ScrollView {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack {
-                Text(coordinator.catalog.text("settings_title"))
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.foreground)
-                Spacer()
-                Text(coordinator.catalog.text(
-                    coordinator.metrics.hasHardwareNotch ? "settings_notch_detected" : "settings_pill_mode"
-                ))
-                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(palette.secondaryAccent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(palette.elevated, in: Capsule())
-            }
-
-            HStack(spacing: 8) {
-                Text(coordinator.catalog.text("settings_appearance"))
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(palette.muted)
-                    .frame(width: 82, alignment: .leading)
-                ForEach(AxolotlTheme.allCases) { theme in
-                    Button {
-                        coordinator.updateTheme(theme)
-                    } label: {
-                        Text(coordinator.catalog.text(theme.localizationKey))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(coordinator.preferences.theme == theme ? .black : palette.foreground)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(
-                                coordinator.preferences.theme == theme ? palette.accent : palette.elevated,
-                                in: Capsule()
-                            )
-                    }
-                    .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    Text(coordinator.catalog.text("settings_title"))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.foreground)
+                    Spacer()
+                    Text(
+                        coordinator.catalog.text(
+                            coordinator.metrics.hasHardwareNotch
+                                ? "settings_notch_detected" : "settings_pill_mode"
+                        )
+                    )
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(palette.secondaryAccent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(palette.elevated, in: Capsule())
                 }
-                Spacer()
-            }
 
-            HStack(spacing: 8) {
-                Text(coordinator.catalog.text("settings_modules"))
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(palette.muted)
-                    .frame(width: 82, alignment: .leading)
-                ForEach(AxolotlCategory.allCases.filter(\.isOptional)) { category in
-                    let active = coordinator.preferences.enabledCategories.contains(category)
-                    Button {
-                        coordinator.toggleCategoryEnabled(category)
-                    } label: {
-                        Text(coordinator.catalog.text(category.titleKey))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(active ? .black : palette.muted)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(active ? palette.secondaryAccent : palette.elevated, in: Capsule())
+                HStack(spacing: 8) {
+                    Text(coordinator.catalog.text("settings_appearance"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(palette.muted)
+                        .frame(width: 82, alignment: .leading)
+                    ForEach(AxolotlTheme.allCases) { theme in
+                        Button {
+                            coordinator.updateTheme(theme)
+                        } label: {
+                            Text(coordinator.catalog.text(theme.localizationKey))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(
+                                    coordinator.preferences.theme == theme ? .black : palette.foreground
+                                )
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    coordinator.preferences.theme == theme ? palette.accent : palette.elevated,
+                                    in: Capsule()
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    Spacer()
                 }
-                Spacer()
-            }
 
-            VStack(spacing: 6) {
-                toggleRow(title: coordinator.catalog.text("friend_setting"), isOn: $coordinator.friendVisible)
-                toggleRow(title: coordinator.catalog.text("hud_setting"), isOn: Binding(get: { coordinator.system.soundHUD }, set: { coordinator.system.soundHUD = $0 }))
-                toggleRow(title: coordinator.catalog.text("badge_setting"), isOn: Binding(get: { coordinator.system.badges }, set: { coordinator.system.badges = $0 }))
-                if coordinator.system.needsAccess {
-                    Button(coordinator.catalog.text("badge_permission")) {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                            NSWorkspace.shared.open(url)
+                HStack(spacing: 8) {
+                    Text(coordinator.catalog.text("settings_modules"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(palette.muted)
+                        .frame(width: 82, alignment: .leading)
+                    ForEach(AxolotlCategory.allCases.filter(\.isOptional)) { category in
+                        let active = coordinator.preferences.enabledCategories.contains(category)
+                        Button {
+                            coordinator.toggleCategoryEnabled(category)
+                        } label: {
+                            Text(coordinator.catalog.text(category.titleKey))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(active ? .black : palette.muted)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(active ? palette.secondaryAccent : palette.elevated, in: Capsule())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.secondaryAccent).font(.caption)
+                    Spacer()
                 }
-                toggleRow(
-                    title: coordinator.catalog.text("gesture_setting"),
-                    isOn: Binding(
-                        get: { coordinator.preferences.gesturesEnabled },
-                        set: {
-                            coordinator.preferences.gesturesEnabled = $0
-                            coordinator.persistPreferences()
+
+                HStack(spacing: 8) {
+                    Text(coordinator.catalog.text("effects_title"))
+                        .foregroundStyle(palette.muted)
+                        .frame(width: 82, alignment: .leading)
+                    ForEach(WeatherEffect.allCases, id: \.self) { effect in
+                        let selected = coordinator.effect == effect
+                        Button {
+                            coordinator.effect = effect
+                        } label: {
+                            Text(coordinator.catalog.text("effects_" + effect.rawValue))
+                                .foregroundStyle(selected ? .black : palette.foreground)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(selected ? palette.secondaryAccent : palette.elevated, in: Capsule())
+                        }.buttonStyle(.plain)
+                    }
+                    Spacer()
+                }.font(.system(size: 10.5, weight: .medium, design: .rounded))
+
+                VStack(spacing: 6) {
+                    toggleRow(
+                        title: coordinator.catalog.text("friend_setting"), isOn: $coordinator.friendVisible)
+                    toggleRow(
+                        title: coordinator.catalog.text("hud_setting"),
+                        isOn: Binding(
+                            get: { coordinator.system.soundHUD }, set: { coordinator.system.soundHUD = $0 }))
+                    toggleRow(
+                        title: coordinator.catalog.text("badge_setting"),
+                        isOn: Binding(
+                            get: { coordinator.system.badges }, set: { coordinator.system.badges = $0 }))
+                    if coordinator.system.needsAccess {
+                        Button(coordinator.catalog.text("badge_permission")) {
+                            if let url = URL(
+                                string:
+                                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                            {
+                                NSWorkspace.shared.open(url)
+                            }
                         }
+                        .buttonStyle(.plain).foregroundStyle(palette.secondaryAccent).font(.caption)
+                    }
+                    toggleRow(
+                        title: coordinator.catalog.text("gesture_setting"),
+                        isOn: Binding(
+                            get: { coordinator.preferences.gesturesEnabled },
+                            set: {
+                                coordinator.preferences.gesturesEnabled = $0
+                                coordinator.persistPreferences()
+                            }
+                        )
                     )
-                )
-                toggleRow(
-                    title: coordinator.catalog.text("settings_halo_toggle"),
-                    isOn: Binding(
-                        get: { coordinator.preferences.enableHalo },
-                        set: {
-                            coordinator.preferences.enableHalo = $0
-                            coordinator.persistPreferences()
-                            if $0 { coordinator.pulse(.hover) }
-                        }
+                    toggleRow(
+                        title: coordinator.catalog.text("settings_halo_toggle"),
+                        isOn: Binding(
+                            get: { coordinator.preferences.enableHalo },
+                            set: {
+                                coordinator.preferences.enableHalo = $0
+                                coordinator.persistPreferences()
+                                if $0 { coordinator.pulse(.hover) }
+                            }
+                        )
                     )
-                )
-                toggleRow(
-                    title: coordinator.catalog.text("settings_liquid_toggle"),
-                    isOn: Binding(
-                        get: { coordinator.preferences.enableLiquidElasticity },
-                        set: {
-                            coordinator.preferences.enableLiquidElasticity = $0
-                            coordinator.persistPreferences()
-                        }
+                    toggleRow(
+                        title: coordinator.catalog.text("settings_liquid_toggle"),
+                        isOn: Binding(
+                            get: { coordinator.preferences.enableLiquidElasticity },
+                            set: {
+                                coordinator.preferences.enableLiquidElasticity = $0
+                                coordinator.persistPreferences()
+                            }
+                        )
                     )
-                )
-                toggleRow(
-                    title: coordinator.catalog.text("settings_hover_toggle"),
-                    isOn: Binding(
-                        get: { coordinator.preferences.openOnHover },
-                        set: {
-                            coordinator.preferences.openOnHover = $0
-                            coordinator.persistPreferences()
-                        }
+                    toggleRow(
+                        title: coordinator.catalog.text("settings_hover_toggle"),
+                        isOn: Binding(
+                            get: { coordinator.preferences.openOnHover },
+                            set: {
+                                coordinator.preferences.openOnHover = $0
+                                coordinator.persistPreferences()
+                            }
+                        )
                     )
-                )
-                toggleRow(
-                    title: coordinator.catalog.text("settings_sounds_toggle"),
-                    isOn: Binding(
-                        get: { coordinator.preferences.gameSoundsEnabled },
-                        set: { coordinator.setGameSoundsEnabled($0) }
+                    toggleRow(
+                        title: coordinator.catalog.text("settings_sounds_toggle"),
+                        isOn: Binding(
+                            get: { coordinator.preferences.gameSoundsEnabled },
+                            set: { coordinator.setGameSoundsEnabled($0) }
+                        )
                     )
-                )
+                }
             }
-        }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

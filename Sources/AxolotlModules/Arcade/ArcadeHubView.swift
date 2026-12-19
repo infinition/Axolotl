@@ -19,7 +19,7 @@ public enum ArcadeCatalog {
             displayMode: .inlineNotch,
             supportsNetwork: false,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 564, height: 324)
+            preferredExpandedSize: CGSize(width: 564, height: 288)
         ),
         MiniGameDescriptor(
             id: "checkers",
@@ -37,7 +37,7 @@ public enum ArcadeCatalog {
             displayMode: .inlineNotch,
             supportsNetwork: false,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 564, height: 416)
+            preferredExpandedSize: CGSize(width: 564, height: 398)
         )
     ]
 }
