@@ -11,6 +11,10 @@ let package = Package(
         .library(name: "AxolotlCore", targets: ["AxolotlCore"]),
         .library(name: "AxolotlModules", targets: ["AxolotlModules"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
+        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
+    ],
     targets: [
         .target(
             name: "AxolotlKit",
@@ -22,7 +26,7 @@ let package = Package(
         ),
         .target(
             name: "AxolotlModules",
-            dependencies: ["AxolotlKit", "AxolotlCore"],
+            dependencies: ["AxolotlKit", "AxolotlCore", "ZIPFoundation"],
             resources: [
                 .copy("Arcade/Games/Tarot/Resources"),
                 .copy("Arcade/Games/Battleship/Fleet.png")
@@ -31,7 +35,7 @@ let package = Package(
         .executableTarget(name: "AxolotlSignal"),
         .executableTarget(
             name: "AxolotlApp",
-            dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules"],
+            dependencies: ["AxolotlKit", "AxolotlCore", "AxolotlModules", "SwiftTerm"],
             resources: [.copy("Resources/AxolotlMenuBar.svg")]
         ),
         .testTarget(

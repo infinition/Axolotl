@@ -4,6 +4,7 @@ import SwiftUI
 public enum ActiveToolTab: String, CaseIterable, Identifiable {
     case colorPicker
     case shortcuts
+    case camera
     case terminal
     case agents
 
@@ -17,11 +18,16 @@ public struct ToolsHubView: View {
     public let palette: AxolotlPalette
     public let onPulse: (HaloPulseKind) -> Void
 
+    private let terminal: () -> AnyView
+    private let camera: () -> AnyView
+    @FocusState private var searching: Bool
     @Binding var selectedTab: ActiveToolTab
     @ObservedObject var agents: AgentActivity
 
     public init(
         selectedTab: Binding<ActiveToolTab>,
+        terminal: @escaping () -> AnyView,
+        camera: @escaping () -> AnyView,
         agents: AgentActivity,
         colorStore: ColorPickerStore,
         shortcutsStore: ShortcutsStore,
@@ -29,6 +35,8 @@ public struct ToolsHubView: View {
         palette: AxolotlPalette,
         onPulse: @escaping (HaloPulseKind) -> Void
     ) {
+        self.terminal = terminal
+        self.camera = camera
         self._selectedTab = selectedTab
         self.agents = agents
         self.colorStore = colorStore
@@ -52,6 +60,7 @@ public struct ToolsHubView: View {
                     tab: .shortcuts
                 )
                 toolPill(title: catalog.text("tools_terminal"), icon: "terminal", tab: .terminal)
+                toolPill(title: catalog.text("tools_camera"), icon: "camera", tab: .camera)
                 toolPill(title: catalog.text("tools_agents"), icon: "cpu", tab: .agents)
                 Spacer()
             }
@@ -62,7 +71,8 @@ public struct ToolsHubView: View {
                 shortcutsBody
                 Text(catalog.text("shortcut_pin_hint"))
                     .font(.caption).foregroundStyle(palette.muted)
-            case .terminal: TerminalFolders(catalog: catalog, palette: palette)
+            case .terminal: terminal()
+            case .camera: camera()
             case .agents: AgentsView(store: agents, catalog: catalog, palette: palette)
             }
 
@@ -219,6 +229,11 @@ public struct ToolsHubView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(palette.muted)
                     TextField(catalog.text("shortcuts_search_placeholder"), text: $shortcutsStore.searchText)
+                        .focused($searching)
+                        .onSubmit {
+                            guard let name = shortcutsStore.filteredShortcuts.first else { return }
+                            shortcutsStore.run(name, catalog: catalog) { onPulse($0 ? .success : .alert) }
+                        }
                         .textFieldStyle(.plain)
                         .font(.system(size: 11))
                         .foregroundStyle(palette.foreground)
@@ -254,32 +269,28 @@ public struct ToolsHubView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 7)], spacing: 7) {
                         ForEach(shortcutsStore.filteredShortcuts, id: \.self) { name in
-                            Button {
-                                shortcutsStore.run(name, catalog: catalog) { ok in
-                                    onPulse(ok ? .success : .alert)
+                            HStack(spacing: 5) {
+                                Button {
+                                    shortcutsStore.run(name, catalog: catalog) { onPulse($0 ? .success : .alert) }
+                                } label: {
+                                    Label(name, systemImage: "play.fill")
+                                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
                                 }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: shortcutsStore.favorites.contains(name) ? "star.fill" : "play.fill")
-                                        .font(.system(size: 8))
-                                        .foregroundStyle(palette.accent)
-                                    Text(name)
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(palette.foreground)
-                                        .lineLimit(1)
-                                    Spacer(minLength: 0)
+                                .disabled(shortcutsStore.running)
+                                .help(name)
+                                Button { shortcutsStore.toggleFavorite(name) } label: {
+                                    Image(systemName: shortcutsStore.favorites.contains(name) ? "star.fill" : "star")
+                                        .foregroundStyle(shortcutsStore.favorites.contains(name) ? palette.accent : palette.muted)
+                                        .frame(width: 19, height: 20)
                                 }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 7)
-                                .background(palette.elevated, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .help(catalog.text(shortcutsStore.favorites.contains(name) ? "unfavorite" : "favorite"))
                             }
                             .buttonStyle(.plain)
-                            .disabled(shortcutsStore.running)
-                            .contextMenu {
-                                Button(catalog.text(shortcutsStore.favorites.contains(name) ? "unfavorite" : "favorite")) {
-                                    shortcutsStore.toggleFavorite(name)
-                                }
-                            }
+                            .foregroundStyle(palette.foreground)
+                            .font(.system(size: 11, weight: .medium))
+                            .padding(8)
+                            .background(palette.elevated, in: RoundedRectangle(cornerRadius: 9))
                         }
                     }
                 }
@@ -289,6 +300,7 @@ public struct ToolsHubView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear {
             shortcutsStore.loadIfNeeded()
+            searching = true
         }
     }
 }

@@ -22,6 +22,17 @@ struct AxolotlApp: App {
             Button(coordinator.catalog.text(coordinator.isPinned ? "menu_unpin" : "menu_pin")) {
                 coordinator.togglePin()
             }
+            Toggle(coordinator.catalog.text("discreet"), isOn: $coordinator.discreet)
+            if coordinator.visibleCategories.contains(.tools) {
+                Divider()
+                Button(coordinator.catalog.text("tools_terminal")) { coordinator.openTool(.terminal) }
+                Button(coordinator.catalog.text("tools_camera")) { coordinator.openTool(.camera) }
+                Button(coordinator.catalog.text("tools_shortcuts")) { coordinator.openTool(.shortcuts) }
+                ForEach(coordinator.quickFavorites, id: \.self) { name in
+                    Button(name) { coordinator.runFavorite(name) }
+                }
+            }
+            Divider()
             Button(coordinator.catalog.text("menu_settings")) {
                 coordinator.expand(to: .settings)
             }

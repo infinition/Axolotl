@@ -27,7 +27,12 @@ public final class AxolotlCoordinator: ObservableObject {
     @Published public var dropletSag: CGFloat = 0
     @Published public var swipeSkew: CGFloat = 0
 
-    @Published var toolTab = ActiveToolTab.colorPicker
+    let terminal = TerminalWorkspace()
+    @Published var toolTab = ActiveToolTab.shortcuts {
+        didSet {
+            if oldValue != toolTab { syncWindowGeometry() }
+        }
+    }
     private let weather = WeatherLayer()
     @Published var effect: WeatherEffect = .off {
         didSet { weather.display(effect) }
@@ -117,8 +122,26 @@ public final class AxolotlCoordinator: ObservableObject {
         return list
     }
 
+    @Published var discreet = false {
+        didSet {
+            if discreet { collapse(force: true) }
+            syncWindowGeometry()
+        }
+    }
+
+    var quickFavorites: [String] {
+        guard !discreet, visibleCategories.contains(.tools), activeCategory != .tools else { return [] }
+        return Array(shortcutsStore.favorites.sorted().prefix(4))
+    }
+
+    func runFavorite(_ name: String) {
+        shortcutsStore.run(name, catalog: catalog) { [weak self] ok in
+            self?.system.show(NotchNotice(symbol: "bolt.fill", key: ok ? "shortcut_ok" : "shortcut_error"))
+        }
+    }
+
     var showTrack: Bool {
-        media.hasTrack && media.showTrack && (!media.playing || media.captionCount == 0)
+        !discreet && media.hasTrack && media.showTrack && (!media.playing || media.captionCount == 0)
     }
 
     var hasCompactStatus: Bool {
@@ -137,7 +160,7 @@ public final class AxolotlCoordinator: ObservableObject {
         let notchBand: CGFloat = metrics.hasHardwareNotch ? metrics.closedHeight : 0
         switch effective {
         case .collapsed, .peeking:
-            let captions = media.playing ? media.captionCount : 0
+            let captions = !discreet && media.playing ? media.captionCount : 0
             let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
             let padding = rows > 0 || captions > 0 ? 6.0 : 0.0
             let extraHeight = rows * 22 + CGFloat(captions * 18) + padding
@@ -146,7 +169,7 @@ public final class AxolotlCoordinator: ObservableObject {
             return CGSize(width: max(extraHeight > 0 ? 414 : 0, metrics.closedWidth + sideSpace) + peek,
                           height: metrics.closedHeight + extraHeight + peek)
         case .expanded:
-            let topClearance = notchBand + 6
+            let topClearance = notchBand + 6 + (quickFavorites.isEmpty ? 0 : 31)
             let width = Self.standardExpandedWidth
             switch activeCategory {
             case .arcade:
@@ -165,6 +188,8 @@ public final class AxolotlCoordinator: ObservableObject {
             case .today:
                 return CGSize(width: width, height: 422 + topClearance)
             case .tools:
+                if toolTab == .terminal { return CGSize(width: 660, height: 510 + topClearance) }
+                if toolTab == .camera { return CGSize(width: width, height: 435 + topClearance) }
                 return CGSize(width: width, height: 360 + topClearance)
             case .shelf:
                 return CGSize(width: width, height: 282 + topClearance)
@@ -252,6 +277,10 @@ public final class AxolotlCoordinator: ObservableObject {
     }
 
     public func start() {
+        shortcutsStore.$favorites.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.syncWindowGeometry()
+            self?.objectWillChange.send()
+        }.store(in: &observations)
         activity.start()
         system.start()
         upcoming.enabled = visibleCategories.contains(.today)
@@ -337,6 +366,7 @@ public final class AxolotlCoordinator: ObservableObject {
         }
         gestureMonitor.onEscape = { [weak self] in
             guard let self, self.expansionState == .expanded, NSApp.keyWindow is KeyableNotchPanel else { return false }
+            if self.activeCategory == .tools && self.toolTab == .terminal { return false }
             self.collapse(force: true)
             return true
         }
@@ -402,6 +432,7 @@ public final class AxolotlCoordinator: ObservableObject {
             pinStateBeforeGame = nil
         }
         expandedDisplayID = nil
+        if toolTab == .camera { toolTab = .shortcuts }
         withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
             expansionState = .collapsed
             swipeSkew = 0
@@ -433,6 +464,7 @@ public final class AxolotlCoordinator: ObservableObject {
                 let task = DispatchWorkItem { [weak self] in
                     guard let self, let target else { return }
                     if self.windowController.currentPointerZone(for: target) == .insideNotch {
+                        guard !self.discreet, self.activeCategory != .tools || self.toolTab != .terminal else { return }
                         self.expand(to: self.activeCategory, on: target)
                     }
                 }
@@ -575,7 +607,10 @@ public final class AxolotlCoordinator: ObservableObject {
         for (id, state) in displayStates {
             let effective = expansionState(for: id)
             let size = contentSize(for: state.metrics, state: effective)
-            let needsKeyboard = effective == .expanded && activeCategory == .arcade && activeGameID == "hangman"
+            let needsKeyboard = effective == .expanded && (
+                (activeCategory == .arcade && activeGameID == "hangman") ||
+                (activeCategory == .tools && (toolTab == .terminal))
+            )
             windowController.updatePanel(
                 displayID: id,
                 contentSize: size,

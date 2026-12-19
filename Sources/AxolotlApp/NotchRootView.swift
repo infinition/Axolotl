@@ -133,7 +133,7 @@ public struct NotchRootView: View {
                             }.lineLimit(1).padding(.horizontal, 18)
                         }.buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).frame(height: 22)
                     }
-                    if coordinator.media.playing && coordinator.media.captionCount > 0 {
+                    if !coordinator.discreet && coordinator.media.playing && coordinator.media.captionCount > 0 {
                         CaptionView(media: coordinator.media)
                     }
                     if coordinator.hasCompactStatus { compactStatus.frame(height: 22) }
@@ -147,7 +147,7 @@ public struct NotchRootView: View {
             // Expanded content stays fixed-width and glides smoothly out of the notch
             if isExpanded {
                 expandedContent
-                    .frame(width: AxolotlCoordinator.standardExpandedWidth, alignment: .top)
+                    .frame(width: coordinator.designSize(for: display.metrics, state: .expanded).width, alignment: .top)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -169,7 +169,8 @@ public struct NotchRootView: View {
             if coordinator.friendVisible { friend }
             if coordinator.media.hasTrack {
                 Button { coordinator.expand(to: .media, on: display.id) } label: {
-                    CoverView(media: coordinator.media, size: min(display.metrics.closedHeight - 5, 28))
+                    if coordinator.discreet { Image(systemName: "music.note") }
+                    else { CoverView(media: coordinator.media, size: min(display.metrics.closedHeight - 5, 28)) }
                 }
             } else if let notice = coordinator.system.notice {
                 Image(systemName: notice.symbol).foregroundStyle(palette.secondaryAccent)
@@ -180,7 +181,7 @@ public struct NotchRootView: View {
             }
             Spacer(minLength: 0)
             if !display.metrics.hasHardwareNotch {
-                Text(coordinator.media.hasTrack ? coordinator.media.title : coordinator.catalog.text("app_name"))
+                Text(!coordinator.discreet && coordinator.media.hasTrack ? coordinator.media.title : coordinator.catalog.text("app_name"))
                     .lineLimit(1).frame(maxWidth: 140)
                 Spacer(minLength: 0)
             }
@@ -248,7 +249,7 @@ public struct NotchRootView: View {
             Button { coordinator.expand(to: .today, on: display.id) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar").foregroundStyle(event.color)
-                    Text(coordinator.upcoming.titles ? event.title : coordinator.catalog.text("cal_meeting"))
+                    Text(!coordinator.discreet && coordinator.upcoming.titles ? event.title : coordinator.catalog.text("cal_meeting"))
                         .lineLimit(1)
                     if event.start > Date() {
                         Text(event.start, style: .relative).foregroundStyle(palette.accent).fixedSize()
@@ -270,8 +271,20 @@ public struct NotchRootView: View {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.open(url) }
     }
 
+    private func directTool(_ tab: ActiveToolTab, icon: String, key: String) -> some View {
+        let active = coordinator.activeCategory == .tools && coordinator.toolTab == tab
+        return Button { coordinator.openTool(tab, displayID: display.id) } label: {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(active ? .black : palette.secondaryAccent)
+                .frame(width: 26, height: 25)
+                .background(active ? palette.secondaryAccent : palette.elevated, in: RoundedRectangle(cornerRadius: 8))
+        }.buttonStyle(.plain).help(coordinator.catalog.text(key)).accessibilityLabel(coordinator.catalog.text(key))
+    }
+
     private var quickMenu: some View {
         Menu {
+            Toggle(coordinator.catalog.text("discreet"), isOn: $coordinator.discreet)
             if coordinator.visibleCategories.contains(.tools) {
                 Button(coordinator.catalog.text("tools_shortcuts")) { coordinator.openTool(.shortcuts, displayID: display.id) }
                 Button(coordinator.catalog.text("tools_agents")) { coordinator.openTool(.agents, displayID: display.id) }
@@ -280,11 +293,7 @@ public struct NotchRootView: View {
                     coordinator.colorStore.sample { coordinator.pulse(.success) }
                 }
                 ForEach(coordinator.shortcutsStore.favorites.sorted(), id: \.self) { name in
-                    Button(name) {
-                        coordinator.shortcutsStore.run(name, catalog: coordinator.catalog) { ok in
-                            coordinator.system.show(NotchNotice(symbol: "bolt.fill", key: ok ? "shortcut_ok" : "shortcut_error"))
-                        }
-                    }
+                    Button(name) { coordinator.runFavorite(name) }
                 }
             }
             if coordinator.visibleCategories.contains(.media) {
@@ -307,7 +316,7 @@ public struct NotchRootView: View {
             }
             Button(coordinator.catalog.text("menu_settings")) { coordinator.selectCategory(.settings) }
         } label: {
-            Image(systemName: needsAttention ? "exclamationmark.circle.fill" : "bolt.fill")
+            Image(systemName: needsAttention ? "exclamationmark.circle.fill" : "ellipsis.circle.fill")
                 .foregroundStyle(needsAttention ? Color.orange : palette.secondaryAccent)
                 .frame(width: 25, height: 25).background(palette.elevated, in: Circle())
         }
@@ -335,6 +344,21 @@ public struct NotchRootView: View {
                 .padding(.horizontal, 26)
                 .padding(.top, display.metrics.hasHardwareNotch ? 2 : 12)
                 .padding(.bottom, 10)
+
+            if !coordinator.quickFavorites.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(coordinator.quickFavorites, id: \.self) { name in
+                        Button { coordinator.runFavorite(name) } label: {
+                            Label(name, systemImage: "bolt.fill")
+                                .lineLimit(1).font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(palette.secondaryAccent)
+                                .padding(.horizontal, 9).frame(height: 23)
+                                .background(palette.elevated, in: Capsule())
+                        }.buttonStyle(.plain).help(name)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 26).frame(height: 31, alignment: .top)
+            }
 
             // Active module content with smooth horizontal slide on category swipe
             ZStack {
@@ -440,7 +464,11 @@ public struct NotchRootView: View {
             }
 
             Spacer(minLength: 2)
-
+            if coordinator.visibleCategories.contains(.tools) {
+                directTool(.shortcuts, icon: "bolt.horizontal.fill", key: "tools_shortcuts")
+                directTool(.terminal, icon: "terminal", key: "tools_terminal")
+                directTool(.camera, icon: "camera.fill", key: "tools_camera")
+            }
             HStack(spacing: 6) {
                 quickMenu
                 Button {
@@ -525,6 +553,8 @@ public struct NotchRootView: View {
         case .tools:
             ToolsHubView(
                 selectedTab: $coordinator.toolTab,
+                terminal: { AnyView(TerminalPane(workspace: coordinator.terminal, catalog: coordinator.catalog, palette: palette)) },
+                camera: { AnyView(MirrorPane(catalog: coordinator.catalog, palette: palette)) },
                 agents: coordinator.agents,
                 colorStore: coordinator.colorStore,
                 shortcutsStore: coordinator.shortcutsStore,
