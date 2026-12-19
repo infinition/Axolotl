@@ -98,6 +98,11 @@ public struct GameCoverCardView: View {
 
     private var accentColor: Color {
         switch game.id {
+        case "hunter": .orange
+        case "climb": .yellow
+        case "golf": .mint
+        case "corals": .cyan
+        case "rhythm": .purple
         case "pearls": Color.mint
         case "cenote": Color.cyan
         case "tarot": Color(red: 0.87, green: 0.70, blue: 0.38)
@@ -143,6 +148,16 @@ public struct GameCoverCardView: View {
             let w = geo.size.width
             let h = geo.size.height
             switch game.id {
+            case "hunter", "climb", "golf", "corals", "rhythm":
+                let symbol = ["hunter": "eyes", "climb": "macwindow", "golf": "figure.golf", "corals": "square.grid.3x3.fill", "rhythm": "waveform"]
+                ZStack {
+                    ForEach(0..<4, id: \.self) { i in
+                        Circle().stroke(accentColor.opacity(0.24 - Double(i)*0.05), lineWidth: 1)
+                            .frame(width: CGFloat(58+i*23))
+                    }
+                    Image(systemName: symbol[game.id] ?? "gamecontroller")
+                        .font(.system(size: 38, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(accentColor)
+                }.position(x: w*0.55, y: h*0.45)
             case "cenote":
                 Canvas { context, size in
                     context.scaleBy(x: size.width / 365, y: size.height / 284)

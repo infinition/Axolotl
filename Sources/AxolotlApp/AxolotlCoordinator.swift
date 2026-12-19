@@ -145,7 +145,7 @@ public final class AxolotlCoordinator: ObservableObject {
         didSet {
             UserDefaults.standard.set(discreet, forKey: "appearance.discreet")
             clips.suspended = discreet || !visibleCategories.contains(.tools)
-            if discreet { collapse(force: true) }
+            if discreet { DesktopPet.shared.stop(); collapse(force: true) }
             syncWindowGeometry()
         }
     }
@@ -516,7 +516,7 @@ public final class AxolotlCoordinator: ObservableObject {
                 let task = DispatchWorkItem { [weak self] in
                     guard let self, let target else { return }
                     if self.windowController.currentPointerZone(for: target) == .insideNotch {
-                        guard !self.discreet, self.activeCategory != .tools || ![.terminal, .clipboard, .agents].contains(self.toolTab) else { return }
+                        guard !self.discreet, DesktopPet.shared.mode != "hunter", self.activeCategory != .tools || ![.terminal, .clipboard, .agents].contains(self.toolTab) else { return }
                         self.expand(to: self.activeCategory, on: target)
                     }
                 }
@@ -622,6 +622,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func toggleCategoryEnabled(_ category: AxolotlCategory) {
         guard category.isOptional else { return }
         if preferences.enabledCategories.contains(category) {
+            if category == .arcade { DesktopPet.shared.stop() }
             if category == .media { media.stop() }
             if category == .arcade { nearby.leave() }
             if category == .today { activity.stop() }
@@ -662,7 +663,7 @@ public final class AxolotlCoordinator: ObservableObject {
             let effective = expansionState(for: id)
             let size = contentSize(for: state.metrics, state: effective)
             let needsKeyboard = effective == .expanded && (
-                (activeCategory == .arcade && ["hangman", "pearls", "cenote", "checkers", "battleship"].contains(activeGameID ?? "")) ||
+                (activeCategory == .arcade && ["hangman", "pearls", "cenote", "rhythm", "checkers", "battleship"].contains(activeGameID ?? "")) ||
                 (activeCategory == .tools && (toolTab == .terminal || toolTab == .clipboard || focusShortcuts))
             )
             windowController.updatePanel(

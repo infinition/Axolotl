@@ -44,7 +44,22 @@ public enum ArcadeCatalog {
                            preferredExpandedSize: CGSize(width: 564, height: 397)),
         MiniGameDescriptor(id: "cenote", titleKey: "game_cenote_title", subtitleKey: "game_cenote_subtitle",
                            displayMode: .inlineNotch, supportsNetwork: false, isPlayable: true,
-                           preferredExpandedSize: CGSize(width: 564, height: 407))
+                           preferredExpandedSize: CGSize(width: 564, height: 407)),
+        MiniGameDescriptor(id: "golf", titleKey: "game_golf_title", subtitleKey: "game_golf_subtitle",
+                           displayMode: .inlineNotch, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 348)),
+        MiniGameDescriptor(id: "rhythm", titleKey: "game_rhythm_title", subtitleKey: "game_rhythm_subtitle",
+                           displayMode: .inlineNotch, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 336)),
+        MiniGameDescriptor(id: "hunter", titleKey: "game_hunter_title", subtitleKey: "game_hunter_subtitle",
+                           displayMode: .notchAndDesktop, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 320)),
+        MiniGameDescriptor(id: "climb", titleKey: "game_climb_title", subtitleKey: "game_climb_subtitle",
+                           displayMode: .notchAndDesktop, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 320)),
+        MiniGameDescriptor(id: "corals", titleKey: "game_corals_title", subtitleKey: "game_corals_subtitle",
+                           displayMode: .notchAndDesktop, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 337))
     ]
 }
 
@@ -60,6 +75,7 @@ public struct ArcadeHubView: View {
     public let catalog: LocalizationCatalog
     public let palette: AxolotlPalette
     @Binding public var soundEnabled: Bool
+    let fold: () -> Void
     public let onPulse: (HaloPulseKind) -> Void
 
     public init(
@@ -74,8 +90,10 @@ public struct ArcadeHubView: View {
         catalog: LocalizationCatalog,
         palette: AxolotlPalette,
         soundEnabled: Binding<Bool>,
+        fold: @escaping () -> Void = {},
         onPulse: @escaping (HaloPulseKind) -> Void
     ) {
+        self.fold = fold
         self.games = games
         self._selectedIndex = selectedIndex
         self._activeGameID = activeGameID
@@ -116,7 +134,13 @@ public struct ArcadeHubView: View {
             if let game = activeGameID, game == "checkers" || game == "battleship" {
                 NearbyBar(match: nearby, game: game, catalog: catalog, palette: palette)
             }
-            if activeGameID == "pearls" {
+            if activeGameID == "golf" {
+                GolfView(catalog: catalog, palette: palette, back: closeActiveGame)
+            } else if activeGameID == "rhythm" {
+                RhythmView(catalog: catalog, palette: palette, back: closeActiveGame)
+            } else if let id = activeGameID, id == "hunter" || id == "climb" {
+                PetControls(game: id, catalog: catalog, palette: palette, back: closeActiveGame, fold: fold)
+            } else if activeGameID == "pearls" {
                 PearlsView(catalog: catalog, palette: palette, back: closeActiveGame, pulse: onPulse)
             } else if activeGameID == "cenote" {
                 CenoteView(catalog: catalog, palette: palette, back: closeActiveGame, pulse: onPulse)
@@ -202,6 +226,8 @@ public struct ArcadeHubView: View {
                 }
             }
 
+            ScrollViewReader { reader in
+            ScrollView {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                 ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
                     GameCoverCardView(
@@ -218,10 +244,15 @@ public struct ArcadeHubView: View {
                         onLaunch: {
                             launch(game)
                         }
-                    )
+                    ).id(index)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .padding(.horizontal, 4).padding(.vertical, 6)
+            }
+            .onChange(of: selectedIndex, initial: true) { _, i in
+                withAnimation(.easeOut(duration: 0.18)) { reader.scrollTo(i) }
+            }
+            }
 
             HStack(spacing: 6) {
                 ForEach(0..<games.count, id: \.self) { index in
@@ -241,6 +272,11 @@ public struct ArcadeHubView: View {
 
     private func launch(_ game: MiniGameDescriptor) {
         guard game.isPlayable else { return }
+        if game.id == "corals" {
+            fold()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { CoralDesktop.show(catalog, palette) }
+            return
+        }
         withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
             activeGameID = game.id
         }

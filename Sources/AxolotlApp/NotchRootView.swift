@@ -609,6 +609,7 @@ public struct NotchRootView: View {
                     get: { coordinator.preferences.gameSoundsEnabled },
                     set: { coordinator.setGameSoundsEnabled($0) }
                 ),
+                fold: { coordinator.collapse(force: true) },
                 onPulse: { coordinator.pulse($0) }
             )
         case .media:

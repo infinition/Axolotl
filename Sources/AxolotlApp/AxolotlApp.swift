@@ -1,5 +1,6 @@
 import AppKit
 import AxolotlKit
+import AxolotlModules
 import SwiftUI
 
 @main
@@ -25,6 +26,7 @@ struct AxolotlApp: App {
             if coordinator.visibleCategories.contains(.books) {
                 Button(coordinator.catalog.text("cat_books")) { coordinator.expand(to: .books) }
             }
+            Button(coordinator.catalog.text("pet_stop")) { DesktopPet.shared.stop() }
             Toggle(coordinator.catalog.text("discreet"), isOn: $coordinator.discreet)
             if coordinator.visibleCategories.contains(.tools) {
                 Divider()
