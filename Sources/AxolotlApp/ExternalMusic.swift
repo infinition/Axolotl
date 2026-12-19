@@ -58,7 +58,7 @@ actor ExternalMusic {
 
     func cover(_ source: MusicSource, track: RemoteTrack) async throws -> Data? {
         if source == .spotify, let path = track.artwork, let url = URL(string: path),
-           url.scheme == "https", url.host == "i.scdn.co" || url.host == "i.scdn.co." {
+           url.scheme == "https", url.host == "i.scdn.co" || url.host == "image-cdn-ak.spotifycdn.com" {
             return try await URLSession.shared.data(from: url).0
         }
         guard source == .music else { return nil }

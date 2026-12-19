@@ -331,12 +331,6 @@ public final class AxolotlCoordinator: ObservableObject {
         }
         gestureMonitor.start()
         syncWindowGeometry()
-
-        // Smooth welcome unfold out of the hardware notch
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let self, self.expansionState == .collapsed else { return }
-            self.expand(to: self.activeCategory)
-        }
     }
 
     private var pointerInHeader: Bool {
@@ -389,7 +383,7 @@ public final class AxolotlCoordinator: ObservableObject {
     public func collapse(force: Bool = false) {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
-        if !force && NSApp.modalWindow != nil { return }
+        if !force && (NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0 is NSOpenPanel && $0.isVisible })) { return }
         if isPinned && !force { return }
         if !force && windowController.isCursorInsidePanel() { return }
         if force {

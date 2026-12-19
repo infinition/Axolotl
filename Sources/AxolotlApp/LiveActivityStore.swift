@@ -19,7 +19,7 @@ final class LiveActivityStore: ObservableObject {
         if done { return "checkmark.circle.fill" }
         if paused != nil { return "pause.circle" }
         if end != nil { return "timer" }
-        if plugged { return "battery.100percent.bolt" }
+        if plugged { return "bolt.fill" }
         let level = ((battery ?? 0) + 12) / 25 * 25
         return "battery.\(level)percent"
     }

@@ -88,11 +88,17 @@ struct PlayerView: View {
                     .disabled(media.searching || media.artist.isEmpty)
                     Spacer()
                     if !media.lyrics.cues.isEmpty {
-                        Picker(catalog.text("media_lyrics"), selection: $media.lines) {
+                        HStack(spacing: 3) {
                             ForEach(0...2, id: \.self) { count in
-                                Text(catalog.text("lyrics_lines_\(count)")).tag(count)
+                                Button { media.lines = count } label: {
+                                    Text(catalog.text("lyrics_lines_\(count)"))
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 8).padding(.vertical, 5)
+                                        .foregroundStyle(media.lines == count ? .black : palette.foreground)
+                                        .background(media.lines == count ? palette.accent : palette.elevated, in: Capsule())
+                                }
                             }
-                        }.labelsHidden().pickerStyle(.segmented).frame(width: 149)
+                        }
                     }
                 }
                 if let key = media.problem { message(key) }

@@ -19,7 +19,9 @@ final class MediaStore: ObservableObject {
     @Published private(set) var index = 0
     @Published private(set) var problem: String?
     @Published private(set) var searching = false
-    @Published var lines = 2
+    @Published var lines = min(2, max(0, UserDefaults.standard.object(forKey: "lyrics.lines") as? Int ?? 2)) {
+        didSet { UserDefaults.standard.set(lines, forKey: "lyrics.lines") }
+    }
     @Published var showLyrics = false
 
     let player = AVPlayer()
@@ -100,6 +102,7 @@ final class MediaStore: ObservableObject {
         index = selected
         let url = queue[selected]
         if !hasVideo { videoPanel?.orderOut(nil) }
+        else if let videoPanel { videoPanel.orderFrontRegardless() }
         title = url.deletingPathExtension().lastPathComponent
         let asset = AVURLAsset(url: url)
         let item = AVPlayerItem(asset: asset)

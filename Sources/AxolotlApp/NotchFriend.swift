@@ -17,7 +17,7 @@ struct NotchFriend: View {
         let moving = awake || music || petting || mood != .idle
         TimelineView(.animation(minimumInterval: 1 / 15, paused: reduced || !moving)) { tick in
             Canvas { context, size in
-                let t = reduced ? 0 : tick.date.timeIntervalSinceReferenceDate
+                let t = reduced ? 1 : tick.date.timeIntervalSinceReferenceDate
                 let beat = sin(t * (music ? 5.2 : 2.8))
                 let happy = mood == .success || mood == .drop || (petting && beat > 0.6)
                 let alert = waiting || mood == .alert

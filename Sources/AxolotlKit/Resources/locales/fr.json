@@ -279,5 +279,6 @@
   "effects_title": "Bureau",
   "effects_off": "Désactivé",
   "effects_snow": "Neige",
-  "effects_rain": "Pluie"
+  "effects_rain": "Pluie",
+  "shortcut_pin_hint": "Clic droit sur un raccourci pour l’épingler au menu éclair."
 }

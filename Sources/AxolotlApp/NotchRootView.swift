@@ -153,7 +153,7 @@ public struct NotchRootView: View {
     private var collapsedOrPeekingContent: some View {
         HStack(spacing: 4) {
             if coordinator.friendVisible { friend }
-            if coordinator.media.hasTrack {
+            if coordinator.media.hasTrack && coordinator.system.notice == nil {
                 Button { coordinator.expand(to: .media, on: display.id) } label: {
                     CoverView(media: coordinator.media, size: 21)
                 }

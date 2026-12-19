@@ -279,5 +279,6 @@
   "effects_title": "Desktop",
   "effects_off": "Off",
   "effects_snow": "Snow",
-  "effects_rain": "Rain"
+  "effects_rain": "Rain",
+  "shortcut_pin_hint": "Right-click a shortcut to pin it to the lightning menu."
 }

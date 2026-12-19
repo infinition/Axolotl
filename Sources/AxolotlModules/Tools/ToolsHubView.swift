@@ -58,7 +58,10 @@ public struct ToolsHubView: View {
 
             switch selectedTab {
             case .colorPicker: colorPickerBody
-            case .shortcuts: shortcutsBody
+            case .shortcuts:
+                shortcutsBody
+                Text(catalog.text("shortcut_pin_hint"))
+                    .font(.caption).foregroundStyle(palette.muted)
             case .terminal: TerminalFolders(catalog: catalog, palette: palette)
             case .agents: AgentsView(store: agents, catalog: catalog, palette: palette)
             }
