@@ -1,4 +1,5 @@
 import AppKit
+import AxolotlCore
 import Combine
 
 enum WeatherEffect: String, CaseIterable {
@@ -11,7 +12,7 @@ final class WeatherLayer {
     private var timer: Timer?
     private var subscriptions = Set<AnyCancellable>()
     private var effect: WeatherEffect = .off
-    private var ledges = [CGRect]()
+    private var ledges = [WeatherWindow]()
     private var lastFrame: TimeInterval = 0
     private var lastRefresh: TimeInterval = 0
 
@@ -72,19 +73,28 @@ final class WeatherLayer {
 
     private func advance() {
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastRefresh > 0.6 {
+        let elapsed = now - lastRefresh
+        let dragging = NSEvent.pressedMouseButtons != 0
+        if elapsed > (dragging ? 0.055 : 0.44) {
             lastRefresh = now
             let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-            ledges = (windows ?? []).compactMap { item in
+            let next: [WeatherWindow] = (windows ?? []).compactMap { item in
                 guard item[kCGWindowLayer as String] as? Int == 0,
                       item[kCGWindowOwnerPID as String] as? Int32 != ProcessInfo.processInfo.processIdentifier,
+                      let id = item[kCGWindowNumber as String] as? UInt32,
                       let bounds = item[kCGWindowBounds as String] as? NSDictionary,
                       let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 90, rect.height > 60 else { return nil }
-                return rect
+                return WeatherWindow(id: id, frame: rect)
+            }
+            if next != ledges {
+                for panel in panels {
+                    (panel.contentView as? PrecipitationView)?.update(next, interval: min(elapsed, 0.44))
+                }
+                ledges = next
             }
         }
         for panel in panels {
-            (panel.contentView as? PrecipitationView)?.step(dt: min(now - lastFrame, 0.08), now: now, ledges: ledges)
+            (panel.contentView as? PrecipitationView)?.step(dt: min(now - lastFrame, 0.08), now: now)
         }
         lastFrame = now
     }
@@ -102,8 +112,20 @@ private final class PrecipitationView: NSView {
         var landed = false
     }
     private var drops = [Drop]()
+    private lazy var field = WeatherPhysics(width: bounds.width, rain: rain)
+    private var fragments = [WeatherPhysics.Fragment]()
 
-    func step(dt: Double, now: Double, ledges: [CGRect]) {
+    func update(_ windows: [WeatherWindow], interval: Double) {
+        let local = windows.compactMap { window -> WeatherWindow? in
+            let rect = window.frame.offsetBy(dx: -offset.x, dy: -offset.y)
+            guard rect.intersects(bounds), rect.minY > 0, rect.minY < bounds.height,
+                  rect.width < bounds.width * 0.98 || rect.height < bounds.height * 0.87 else { return nil }
+            return WeatherWindow(id: window.id, frame: rect)
+        }
+        field.update(local, interval: interval)
+    }
+
+    func step(dt: Double, now: Double) {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let count = min(210, Int(bounds.width / 9))
         while drops.count < count {
@@ -121,12 +143,10 @@ private final class PrecipitationView: NSView {
                 p.y += dt * p.speed
                 if p.x < 0 { p.x += bounds.width }
                 if p.x > bounds.width { p.x -= bounds.width }
-                for rect in ledges {
-                    let top = rect.minY - offset.y
-                    if old < top && p.y >= top && (rect.minX...rect.maxX).contains(p.x + offset.x) {
-                        p.y = top
-                        p.landed = true
-                    }
+                if let top = field.deposit(x: p.x, from: old, to: p.y, amount: rain ? 3.8 : p.radius * 1.65) {
+                    p.y = top
+                    p.landed = true
+                    if !rain { p.fade = 0 }
                 }
             }
             if p.y > bounds.height || p.fade <= 0 {
@@ -137,12 +157,36 @@ private final class PrecipitationView: NSView {
             }
             drops[i] = p
         }
+        var falling = [WeatherPhysics.Fragment]()
+        falling.reserveCapacity(fragments.count)
+        for var fragment in fragments {
+            let from = fragment.y
+            fragment.advance(dt)
+            guard fragment.y < bounds.height, fragment.x >= 0, fragment.x < bounds.width else { continue }
+            if field.deposit(x: fragment.x, from: from, to: fragment.y, amount: fragment.amount,
+                             ignoring: fragment.source) == nil {
+                falling.append(fragment)
+            }
+        }
+        field.settle(dt: dt)
+        for fragment in field.takeFragments() where falling.count < 1500 {
+            let count = min(6, max(1, Int(ceil(fragment.amount / 2))))
+            for _ in 0..<count {
+                var chunk = fragment
+                chunk.amount /= CGFloat(count)
+                chunk.vx += CGFloat.random(in: rain ? -8...8 : -45...45)
+                chunk.vy += CGFloat.random(in: -18...8)
+                falling.append(chunk)
+            }
+        }
+        fragments = falling
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(bounds)
+        drawDeposits(context)
         context.setLineWidth(1)
         context.setStrokeColor(NSColor(red: 0.62, green: 0.82, blue: 1, alpha: 0.65).cgColor)
         context.setFillColor(NSColor.white.withAlphaComponent(0.82).cgColor)
@@ -159,6 +203,32 @@ private final class PrecipitationView: NSView {
             } else {
                 context.fillEllipse(in: CGRect(x: p.x - p.radius, y: p.y - p.radius, width: 2 * p.radius, height: 2 * p.radius))
             }
+        }
+    }
+
+    private func drawDeposits(_ context: CGContext) {
+        let width = field.step
+        let liquid = NSColor(red: 0.31, green: 0.69, blue: 1, alpha: 0.36)
+        context.setFillColor((rain ? liquid : NSColor.white.withAlphaComponent(0.9)).cgColor)
+        let rim = CGMutablePath()
+        for (i, c) in field.columns.enumerated() where c.depth > 0.08 {
+            let x = CGFloat(i) * width
+            context.fill(CGRect(x: x, y: c.surface, width: width, height: c.depth))
+            if rain {
+                rim.move(to: CGPoint(x: x, y: c.surface))
+                rim.addLine(to: CGPoint(x: x + width, y: c.surface))
+            } else {
+                context.fillEllipse(in: CGRect(x: x - 0.5, y: c.surface - 1.5, width: width + 1, height: 3))
+            }
+        }
+        context.setStrokeColor(NSColor(red: 0.68, green: 0.9, blue: 1, alpha: 0.9).cgColor)
+        context.addPath(rim)
+        context.strokePath()
+        if rain { context.setFillColor(NSColor(red: 0.5, green: 0.82, blue: 1, alpha: 0.8).cgColor) }
+        for f in fragments {
+            let diameter = max(1.5, min(6, 2 * sqrt(f.amount)))
+            context.fillEllipse(in: CGRect(x: f.x - diameter / 2, y: f.y, width: diameter,
+                                          height: rain ? max(diameter, f.vy * 0.015) : diameter))
         }
     }
 }
