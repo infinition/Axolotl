@@ -46,8 +46,14 @@ public final class AxolotlCoordinator: ObservableObject {
         }
     }
     private let weather = WeatherLayer()
+    @Published var widgetWeather = UserDefaults.standard.bool(forKey: "weather.widgets") {
+        didSet {
+            UserDefaults.standard.set(widgetWeather, forKey: "weather.widgets")
+            weather.display(effect, widgets: widgetWeather)
+        }
+    }
     @Published var effect: WeatherEffect = .off {
-        didSet { weather.display(effect) }
+        didSet { weather.display(effect, widgets: widgetWeather) }
     }
     let system = SystemIndicators()
     @Published var friendVisible = !UserDefaults.standard.bool(forKey: "friend.hidden") {

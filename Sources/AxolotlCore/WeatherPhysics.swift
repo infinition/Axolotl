@@ -117,10 +117,53 @@ public struct WeatherPhysics {
         return y
     }
 
+    // Level each connected horizontal shelf once. Open edges shed a fraction
+    // of the film per second, while a basin spills over its lowest lip.
+    private mutating func settleRain(dt: CGFloat) {
+        var i = 0
+        while i < columns.count {
+            defer { i += 1 }
+            let start = i
+            let floor = columns[i]
+            guard floor.owner != nil else { continue }
+            var volume = floor.depth
+            while i + 1 < columns.count, columns[i + 1].top == floor.top {
+                i += 1
+                volume += columns[i].depth
+            }
+            guard volume > 0 else { continue }
+            func capacity(_ edge: Int) -> CGFloat {
+                guard columns.indices.contains(edge), columns[edge].bottom >= floor.top else { return 0 }
+                return max(0, floor.top - columns[edge].top)
+            }
+            let left = capacity(start - 1), right = capacity(i + 1)
+            let count = CGFloat(i - start + 1)
+            let limit = min(left, right, floor.top)
+            let excess = max(0, volume - limit * count)
+            let runoff = excess * (1 - exp(-dt * (limit > 0 ? 8 : 3.2)))
+            let depth = (volume - runoff) / count
+            for index in start...i { columns[index].depth = depth }
+            if runoff > 0.003 {
+                for direction in [-1, 1] {
+                    guard (direction < 0 ? left : right) == limit else { continue }
+                    var edge = direction < 0 ? start : i
+                    if limit > 0 {
+                        while columns.indices.contains(edge + direction),
+                              columns[edge + direction].top == floor.top - limit { edge += direction }
+                    }
+                    release(at: edge + direction, y: floor.top - depth, amount: runoff / (left == right ? 2 : 1),
+                            source: columns[edge].owner, vx: CGFloat(direction) * 18, vy: 26)
+                }
+            }
+        }
+    }
+
     public mutating func settle(dt: CGFloat) {
+        guard dt > 0 else { return }
+        if rain { settleRain(dt: dt); return }
         guard columns.contains(where: { $0.depth > 0 }) else { return }
-        let passes = rain ? 22 : 2
-        let factor = min(0.49, max(0, dt * (rain ? 11 : 6)))
+        let passes = 2
+        let factor = min(0.49, max(0, dt * 6))
         for _ in 0..<passes {
             reverse.toggle()
             for index in 1..<columns.count {
@@ -138,7 +181,7 @@ public struct WeatherPhysics {
         }
         for i in columns.indices where columns[i].depth > 0 {
             let cell = columns[i]
-            let limit = rain ? max(0, cell.top) : min(36, max(0, cell.top))
+            let limit = min(36, max(0, cell.top))
             if cell.depth > limit {
                 columns[i].depth = limit
                 release(at: i, y: cell.surface, amount: cell.depth - limit, source: cell.owner,
@@ -149,7 +192,7 @@ public struct WeatherPhysics {
 
     private mutating func drain(from i: Int, direction: Int, factor: CGFloat) {
         let a = columns[i]
-        let amount = max(0, a.depth - (rain ? 0 : 3)) * factor
+        let amount = max(0, a.depth - 3) * factor
         guard amount > 0.01 else { return }
         columns[i].depth -= amount
         release(at: i + direction, y: a.surface, amount: amount, source: a.owner, vx: CGFloat(direction) * 24, vy: 35)
@@ -162,7 +205,7 @@ public struct WeatherPhysics {
         if gap {
             drain(from: i, direction: j - i, factor: factor)
         } else {
-            let excess = b.surface - a.surface - (rain ? 0 : 3.2)
+            let excess = b.surface - a.surface - 3.2
             guard excess > 0.001 else { return }
             let amount = min(a.depth, excess * factor)
             columns[i].depth -= amount

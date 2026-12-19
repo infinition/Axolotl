@@ -90,6 +90,7 @@ public struct NotchRootView: View {
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .tint(palette.accent)
         .environment(\.locale, coordinator.catalog.language.locale)
         .animation(.spring(response: 0.40, dampingFraction: 0.78), value: effectiveState)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: coordinator.activeGameID)

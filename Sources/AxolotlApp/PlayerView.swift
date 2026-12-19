@@ -4,10 +4,11 @@ import SwiftUI
 struct CoverView: View {
     @ObservedObject var media: MediaStore
     let size: CGFloat
+    @AppStorage("appearance.rgb") private var rgb: Int?
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.indigo, .purple.opacity(0.55), .pink.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [.indigo, .purple.opacity(0.55), AccentColor(rgb: rgb ?? 0xF57A9E).color().opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing)
             if let cover = media.cover {
                 Image(nsImage: cover).resizable().scaledToFill()
             } else {

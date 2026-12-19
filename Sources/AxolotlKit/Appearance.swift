@@ -133,7 +133,8 @@ public extension AxolotlPalette {
         guard let choice else { return self }
         var result = Self(surface: surface, elevated: elevated, foreground: foreground, muted: muted,
                           accent: choice.color(lighten: choice.needsLightText ? 0.52 : 0),
-                          secondaryAccent: secondaryAccent, border: border)
+                          secondaryAccent: choice.color(lighten: choice.needsLightText ? 0.72 : 0.36),
+                          border: choice.color(lighten: 0.35).opacity(0.24))
         result.accentFill = choice.color()
         result.onAccent = choice.needsLightText ? .white : .black
         return result

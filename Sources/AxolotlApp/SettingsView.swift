@@ -109,6 +109,7 @@ public struct SettingsView: View {
                 }.font(.system(size: 10.5, weight: .medium, design: .rounded))
 
                 VStack(spacing: 6) {
+                    toggleRow(title: coordinator.catalog.text("weather_widgets"), isOn: $coordinator.widgetWeather)
                     toggleRow(
                         title: coordinator.catalog.text("friend_setting"), isOn: $coordinator.friendVisible)
                     toggleRow(

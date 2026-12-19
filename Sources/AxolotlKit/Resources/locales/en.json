@@ -394,5 +394,6 @@
   "lan_lost": "You lost",
   "lan_light": "You play light",
   "lan_dark": "You play dark",
-  "lan_usage": "Axolotl finds another Mac for a game of checkers or naval strategy."
+  "lan_usage": "Axolotl finds another Mac for a game of checkers or naval strategy.",
+  "weather_widgets": "Snow and rain on desktop widgets and LiveFrame"
 }

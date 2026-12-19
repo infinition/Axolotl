@@ -146,7 +146,7 @@ public struct GameCoverCardView: View {
             case "cenote":
                 Canvas { context, size in
                     context.scaleBy(x: size.width / 365, y: size.height / 284)
-                    CenoteView.draw(Cenote(), in: &context)
+                    CenoteView.draw(Cenote(), accent: AccentColor(rgb: UserDefaults.standard.object(forKey: "appearance.rgb") as? Int ?? 0xF57A9E).color(), in: &context)
                 }
             case "pearls":
                 HStack(spacing: 4) {

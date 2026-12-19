@@ -394,5 +394,6 @@
   "lan_lost": "Défaite",
   "lan_light": "Tu joues les blancs",
   "lan_dark": "Tu joues les noirs",
-  "lan_usage": "Axolotl recherche un autre Mac pour jouer aux dames ou à la bataille navale."
+  "lan_usage": "Axolotl recherche un autre Mac pour jouer aux dames ou à la bataille navale.",
+  "weather_widgets": "Neige et pluie sur les widgets du bureau et LiveFrame"
 }

@@ -63,7 +63,7 @@ struct CenoteView: View {
             }
             Canvas { context, size in
                 context.scaleBy(x: size.width / 512, y: size.height / 284)
-                Self.draw(world, in: &context)
+                Self.draw(world, accent: palette.accent, in: &context)
             }
             .frame(width: 512, height: 284)
             .overlay(alignment: .bottom) {
@@ -104,7 +104,7 @@ struct CenoteView: View {
         world.swim()
     }
 
-    static func draw(_ world: Cenote, in c: inout GraphicsContext) {
+    static func draw(_ world: Cenote, accent: Color, in c: inout GraphicsContext) {
         let sea = Color(red: 0.016, green: 0.09, blue: 0.19)
         let teal = Color(red: 0.025, green: 0.51, blue: 0.56)
         let rock = Color(red: 0.035, green: 0.145, blue: 0.22)
@@ -166,22 +166,22 @@ struct CenoteView: View {
         var body = c
         body.translateBy(x: 116, y: world.y)
         body.rotate(by: .radians(Double(world.velocity / 510)))
-        let pink = Color(red: 1, green: 0.57, blue: 0.71)
+        let skin = AccentColor(accent).color(lighten: 0.42)
         let wave = 6 * sin(t / 12)
         body.fill(polygon([.init(x: -7,y: -5), .init(x: -33,y: wave - 5), .init(x: -26,y: wave + 7), .init(x: -5,y: 7)]),
-                  with: .color(pink))
-        body.fill(oval(-8, 1, 26, 15), with: .color(pink))
-        body.fill(oval(-11, 9 + wave * 0.4, 9, 5), with: .color(.pink))
+                  with: .color(skin))
+        body.fill(oval(-8, 1, 26, 15), with: .color(skin))
+        body.fill(oval(-11, 9 + wave * 0.4, 9, 5), with: .color(accent))
         for side: CGFloat in [-1, 1] {
             for j in -1...1 {
-                body.fill(oval(5 + side * 14, CGFloat(j * 7), 12, 4.5), with: .color(.pink))
+                body.fill(oval(5 + side * 14, CGFloat(j * 7), 12, 4.5), with: .color(accent))
             }
         }
         body.fill(oval(5, 0, 27, 24), with: .color(Color(red: 1, green: 0.77, blue: 0.83)))
         for x: CGFloat in [1, 13] {
             body.fill(oval(x, -1, 4.5, 5.5), with: .color(sea))
             body.fill(oval(x + 0.6, -2, 1.6, 1.6), with: .color(.white))
-            body.fill(oval(x, 4, 4, 2), with: .color(pink))
+            body.fill(oval(x, 4, 4, 2), with: .color(skin))
         }
         var smile = Path()
         smile.move(to: .init(x: 5, y: 3))

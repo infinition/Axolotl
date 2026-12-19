@@ -6,6 +6,17 @@ final class WeatherTests: XCTestCase {
         WeatherWindow(id: id, frame: CGRect(x: x, y: y, width: width, height: height))
     }
 
+    func testOpenLedgeCannotFillOrLeavePermanentWater() {
+        var water = WeatherPhysics(width: 750, rain: true)
+        water.update([window(7, 45, 80, 650)], interval: 0.25)
+        for _ in 0..<480 {
+            water.deposit(x: 200, from: 0, to: 150, amount: 0.28)
+            water.settle(dt: 1 / 24)
+        }
+        XCTAssertLessThan(water.columns[40].depth, 0.1)
+        XCTAssertTrue(water.takeFragments().allSatisfy { $0.x < 45 || $0.x >= 695 })
+    }
+
     func testSnowPilesAndShakeReleasesItUnderGravity() throws {
         var snow = WeatherPhysics(width: 350, rain: false)
         snow.update([window(1, 50, 100, 200)], interval: 0.1)
