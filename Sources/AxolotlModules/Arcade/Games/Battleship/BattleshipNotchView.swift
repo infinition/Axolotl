@@ -149,6 +149,7 @@ public struct BattleshipNotchView: View {
                     .background(sonarCyan, in: Capsule())
             }
             .buttonStyle(.plain)
+            .disabled(session.online).opacity(session.online ? 0 : 1)
         }
     }
 
@@ -161,7 +162,11 @@ public struct BattleshipNotchView: View {
         case .aiWon:
             (catalog.text("battleship_lost"), hitCoral)
         case .playing:
-            if session.isAIFiring {
+            if session.online && !session.peerReady {
+                (catalog.text("lan_ready"), amber)
+            } else if session.online && !session.engine.isPlayerTurn {
+                (catalog.text("lan_wait"), palette.muted)
+            } else if session.isAIFiring {
                 (catalog.text("battleship_turn_ai"), palette.muted)
             } else if let outcome = session.engine.lastOutcome {
                 switch outcome {

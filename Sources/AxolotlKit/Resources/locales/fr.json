@@ -379,5 +379,20 @@
   "pearls_hint": "Glisse ou utilise les flèches pour fusionner les perles de même valeur.",
   "cenote_pause": "Pause",
   "cenote_hint": "Clic ou espace pour nager · Attrape les perles",
-  "cenote_again": "Clic ou espace pour replonger"
+  "cenote_again": "Clic ou espace pour replonger",
+  "lan_host": "Créer une partie réseau",
+  "lan_join": "Rejoindre",
+  "lan_code": "Code à 9 chiffres",
+  "lan_share": "Code à partager",
+  "lan_failed": "Connexion perdue. Vérifie le code et le réseau local.",
+  "lan_searching": "Recherche de la partie…",
+  "lan_leave": "Quitter le réseau",
+  "lan_retry": "Retour",
+  "lan_connected": "Partie réseau",
+  "lan_ready": "En attente du joueur",
+  "lan_wait": "Tour adverse",
+  "lan_lost": "Défaite",
+  "lan_light": "Tu joues les blancs",
+  "lan_dark": "Tu joues les noirs",
+  "lan_usage": "Axolotl recherche un autre Mac pour jouer aux dames ou à la bataille navale."
 }

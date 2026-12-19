@@ -26,18 +26,18 @@ public enum ArcadeCatalog {
             titleKey: "game_checkers_title",
             subtitleKey: "game_checkers_subtitle",
             displayMode: .inlineNotch,
-            supportsNetwork: false,
+            supportsNetwork: true,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 564, height: 424)
+            preferredExpandedSize: CGSize(width: 564, height: 460)
         ),
         MiniGameDescriptor(
             id: "battleship",
             titleKey: "game_battleship_title",
             subtitleKey: "game_battleship_subtitle",
             displayMode: .inlineNotch,
-            supportsNetwork: false,
+            supportsNetwork: true,
             isPlayable: true,
-            preferredExpandedSize: CGSize(width: 564, height: 398)
+            preferredExpandedSize: CGSize(width: 564, height: 434)
         ),
         MiniGameDescriptor(id: "pearls", titleKey: "game_pearls_title", subtitleKey: "game_pearls_subtitle",
                            displayMode: .inlineNotch, supportsNetwork: false, isPlayable: true,
@@ -54,6 +54,7 @@ public struct ArcadeHubView: View {
     @Binding public var activeGameID: String?
     public let tarotSession: TarotSession
     public let hangmanSession: HangmanSession
+    @ObservedObject var nearby: NearbyMatch
     public let checkersSession: CheckersSession
     public let battleshipSession: BattleshipSession
     public let catalog: LocalizationCatalog
@@ -67,6 +68,7 @@ public struct ArcadeHubView: View {
         activeGameID: Binding<String?>,
         tarotSession: TarotSession,
         hangmanSession: HangmanSession,
+        nearby: NearbyMatch,
         checkersSession: CheckersSession,
         battleshipSession: BattleshipSession,
         catalog: LocalizationCatalog,
@@ -79,6 +81,7 @@ public struct ArcadeHubView: View {
         self._activeGameID = activeGameID
         self.tarotSession = tarotSession
         self.hangmanSession = hangmanSession
+        self.nearby = nearby
         self.checkersSession = checkersSession
         self.battleshipSession = battleshipSession
         self.catalog = catalog
@@ -109,7 +112,10 @@ public struct ArcadeHubView: View {
     }
 
     public var body: some View {
-        Group {
+        VStack(spacing: 8) {
+            if let game = activeGameID, game == "checkers" || game == "battleship" {
+                NearbyBar(match: nearby, game: game, catalog: catalog, palette: palette)
+            }
             if activeGameID == "pearls" {
                 PearlsView(catalog: catalog, palette: palette, back: closeActiveGame, pulse: onPulse)
             } else if activeGameID == "cenote" {
@@ -134,7 +140,7 @@ public struct ArcadeHubView: View {
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
             } else if activeGameID == "checkers" {
                 CheckersNotchView(
-                    session: checkersSession,
+                    session: nearby.checkers ?? checkersSession,
                     catalog: catalog,
                     palette: palette,
                     onBackToLibrary: closeActiveGame,
@@ -143,7 +149,7 @@ public struct ArcadeHubView: View {
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
             } else if activeGameID == "battleship" {
                 BattleshipNotchView(
-                    session: battleshipSession,
+                    session: nearby.battle ?? battleshipSession,
                     catalog: catalog,
                     palette: palette,
                     soundEnabled: $soundEnabled,

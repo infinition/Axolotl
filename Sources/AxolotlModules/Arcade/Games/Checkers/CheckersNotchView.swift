@@ -91,6 +91,7 @@ public struct CheckersNotchView: View {
                     .background(gold, in: Capsule())
             }
             .buttonStyle(.plain)
+            .disabled(session.side != nil).opacity(session.side == nil ? 1 : 0)
         }
     }
 
@@ -98,12 +99,17 @@ public struct CheckersNotchView: View {
         let text: String
         let tint: Color
         if let winner = session.engine.winner {
-            if session.mode == .localTwoPlayer {
+            if let side = session.side {
+                text = catalog.text(winner == side ? "checkers_won_you" : "lan_lost")
+            } else if session.mode == .localTwoPlayer {
                 text = catalog.text(winner == .light ? "checkers_won_p1" : "checkers_won_p2")
             } else {
                 text = catalog.text(winner == .light ? "checkers_won_you" : "checkers_won_ai")
             }
             tint = winner == .light ? Color(red: 0.42, green: 0.90, blue: 0.58) : Color(red: 0.98, green: 0.44, blue: 0.42)
+        } else if let side = session.side {
+            text = catalog.text(side == session.engine.currentTurn ? "checkers_turn_you" : "lan_wait")
+            tint = gold
         } else if session.isAIThinking {
             text = catalog.text("checkers_turn_ai")
             tint = palette.secondaryAccent
@@ -226,7 +232,11 @@ public struct CheckersNotchView: View {
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 5) {
-                ForEach(CheckersMode.allCases) { mode in
+                if let side = session.side {
+                    Label(catalog.text(side == .light ? "lan_light" : "lan_dark"), systemImage: "person.fill")
+                        .foregroundStyle(gold).font(.caption)
+                }
+                ForEach(session.side == nil ? CheckersMode.allCases : []) { mode in
                     let active = session.mode == mode
                     Button {
                         session.selectMode(mode)
@@ -249,8 +259,8 @@ public struct CheckersNotchView: View {
             }
 
             HStack(spacing: 8) {
-                statTile(title: catalog.text("checkers_captured_you"), value: "\(session.engine.capturedByLight)", tint: gold)
-                statTile(title: catalog.text("checkers_captured_opp"), value: "\(session.engine.capturedByDark)", tint: palette.accent)
+                statTile(title: catalog.text("checkers_captured_you"), value: "\(session.side == .dark ? session.engine.capturedByDark : session.engine.capturedByLight)", tint: gold)
+                statTile(title: catalog.text("checkers_captured_opp"), value: "\(session.side == .dark ? session.engine.capturedByLight : session.engine.capturedByDark)", tint: palette.accent)
             }
 
             if session.engine.forcedJumpFrom != nil {
@@ -261,7 +271,7 @@ public struct CheckersNotchView: View {
 
             Spacer(minLength: 0)
 
-            if session.engine.winner == nil {
+            if session.engine.winner == nil && session.side == nil {
                 Button {
                     let snapshot = session.engine
                     Task {

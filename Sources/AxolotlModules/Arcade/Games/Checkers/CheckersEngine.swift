@@ -390,7 +390,26 @@ public final class CheckersSession: ObservableObject {
 
     public private(set) var matchID: UUID
     private var undoHistory: [CheckersEngine] = []
-    private let saveURL: URL
+    private let saveURL: URL?
+    private(set) var side: CheckersColor?
+    private var send: ((PeerTurn) -> Void)?
+
+    init(host: Bool, send: @escaping (PeerTurn) -> Void) {
+        saveURL = nil
+        engine = CheckersEngine()
+        matchID = UUID()
+        mode = .localTwoPlayer
+        side = host ? .light : .dark
+        self.send = send
+    }
+
+    func accept(_ turn: PeerTurn) -> Bool {
+        guard let side, engine.currentTurn == side.opponent, engine.winner == nil,
+              case .move(let move) = turn, engine.apply(move) else { return false }
+        selectedCoord = nil
+        return true
+    }
+
     private var turnTask: Task<Void, Never>?
 
     public init(saveURL: URL = AxolotlStorage.fileURL(named: "checkers-save.json")) {
@@ -421,7 +440,7 @@ public final class CheckersSession: ObservableObject {
     }
 
     public func selectMode(_ newMode: CheckersMode) {
-        guard newMode != mode else { return }
+        guard side == nil, newMode != mode else { return }
         turnTask?.cancel()
         isAIThinking = false
         selectedCoord = engine.forcedJumpFrom
@@ -437,6 +456,7 @@ public final class CheckersSession: ObservableObject {
     }
 
     public func newGame() {
+        guard side == nil else { return }
         turnTask?.cancel()
         engine = CheckersEngine()
         matchID = UUID()
@@ -456,18 +476,19 @@ public final class CheckersSession: ObservableObject {
     }
 
     public func tapSquare(_ coord: CheckersCoord, onPulse: @escaping (HaloPulseKind) -> Void) {
-        guard !isAIThinking, engine.winner == nil else { return }
+        guard !isAIThinking, engine.winner == nil, side == nil || side == engine.currentTurn else { return }
         if mode != .localTwoPlayer && engine.currentTurn == .dark { return }
 
         if let selected = selectedCoord,
            let move = engine.legalMoves(from: selected).first(where: { $0.to == coord }) {
-            if engine.forcedJumpFrom == nil {
+            if side == nil && engine.forcedJumpFrom == nil {
                 undoHistory.append(engine)
                 if undoHistory.count > 20 { undoHistory.removeFirst() }
                 canUndo = true
             }
 
-            engine.apply(move)
+            guard engine.apply(move) else { return }
+            send?(.move(move))
             NSHapticFeedbackManager.defaultPerformer.perform(move.isCapture ? .levelChange : .alignment, performanceTime: .now)
             selectedCoord = engine.forcedJumpFrom
             persist()
@@ -534,6 +555,7 @@ public final class CheckersSession: ObservableObject {
     }
 
     private func persist() {
+        guard let saveURL else { return }
         AxolotlStorage.save(CheckersSaveFile(engine: engine, mode: mode, matchID: matchID), to: saveURL)
     }
 }

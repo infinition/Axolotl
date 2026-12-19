@@ -101,6 +101,7 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
     public var phase: BattleshipPhase
     public var playerShips: [NavalShip]
     public var enemyShips: [NavalShip]
+    var confirmedHits: Set<GridCoord>?
     public var playerShots: Set<GridCoord>
     public var enemyShots: Set<GridCoord>
     public var aiUnsunkHits: [GridCoord]
@@ -240,6 +241,7 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
     }
 
     public var playerHitsOnEnemy: Set<GridCoord> {
+        if let confirmedHits { return confirmedHits }
         let enemyCells = Set(enemyShips.flatMap(\.cells))
         return playerShots.intersection(enemyCells)
     }
@@ -250,6 +252,7 @@ public struct BattleshipEngine: Codable, Equatable, Sendable {
     }
 
     public var enemyShipsRemaining: Int {
+        if confirmedHits != nil { return Self.fleetSpec.count - enemyShips.count }
         let hits = playerHitsOnEnemy
         return enemyShips.filter { !$0.isSunk(hits: hits) }.count
     }
@@ -442,7 +445,72 @@ public final class BattleshipSession: ObservableObject {
     @Published public private(set) var isAIFiring = false
 
     public private(set) var matchID: UUID
-    private let saveURL: URL
+    private let saveURL: URL?
+    private var send: ((PeerTurn) -> Void)?
+    private var host = false
+    private var pendingShot: GridCoord?
+    @Published private(set) var peerReady = false
+    var online: Bool { send != nil }
+
+    init(host: Bool, send: @escaping (PeerTurn) -> Void) {
+        saveURL = nil
+        matchID = UUID()
+        var board = BattleshipEngine()
+        board.enemyShips = []
+        board.confirmedHits = []
+        engine = board
+        self.host = host
+        self.send = send
+    }
+
+    func accept(_ turn: PeerTurn) -> Bool {
+        guard online else { return false }
+        if case .ready = turn {
+            guard !peerReady else { return false }
+            peerReady = true
+            if engine.phase == .playing { engine.isPlayerTurn = host }
+            return true
+        }
+        guard engine.phase == .playing, peerReady, !engine.isPlayerTurn else { return false }
+        switch turn {
+        case .shot(let coord):
+            guard pendingShot == nil, BattleshipEngine.isValidCoord(coord), !engine.enemyShots.contains(coord) else { return false }
+            engine.enemyShots.insert(coord)
+            let ship = engine.playerShip(at: coord)
+            let sunk = ship.flatMap { $0.isSunk(hits: engine.enemyHitsOnPlayer) ? $0 : nil }
+            let outcome: ShotOutcome = sunk.map { .sunk($0.id) } ?? (ship == nil ? .miss : .hit)
+            engine.lastEnemyOutcome = outcome
+            engine.lastEnemyShotCoord = coord
+            if engine.playerShipsRemaining == 0 { engine.phase = .aiWon }
+            else { engine.isPlayerTurn = true }
+            send?(.reply(BattleshipTurnPayload(coord: coord, outcome: outcome), sunk))
+            return true
+        case .reply(let result, let revealed):
+            guard let coord = pendingShot, coord == result.coord else { return false }
+            var hits = engine.playerHitsOnEnemy
+            if result.outcome != .miss { hits.insert(coord) }
+            switch result.outcome {
+            case .sunk(let id):
+                guard let ship = revealed, ship.id == id,
+                      BattleshipEngine.fleetSpec.contains(where: { $0.id == id && $0.length == ship.length }),
+                      !engine.enemyShips.contains(where: { $0.id == id }),
+                      BattleshipEngine.canPlace(ship, among: engine.enemyShips),
+                      ship.cells.contains(coord), ship.isSunk(hits: hits) else { return false }
+                engine.enemyShips.append(ship)
+            default:
+                guard revealed == nil else { return false }
+            }
+            engine.confirmedHits = hits
+            engine.playerShots.insert(coord)
+            engine.lastShotCoord = coord
+            engine.lastOutcome = result.outcome
+            pendingShot = nil
+            if engine.enemyShipsRemaining == 0 { engine.phase = .playerWon }
+            return true
+        default: return false
+        }
+    }
+
 
     public init(saveURL: URL = AxolotlStorage.fileURL(named: "battleship-save.json")) {
         self.saveURL = saveURL
@@ -463,6 +531,7 @@ public final class BattleshipSession: ObservableObject {
     }
 
     public func newGame() {
+        guard !online else { return }
         engine = BattleshipEngine()
         matchID = UUID()
         selectedShipID = nil
@@ -505,8 +574,13 @@ public final class BattleshipSession: ObservableObject {
     }
 
     public func startBattle() {
+        guard engine.phase == .setup else { return }
         selectedShipID = nil
         engine.startBattle()
+        if online {
+            engine.isPlayerTurn = host && peerReady
+            send?(.ready)
+        }
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         persist()
     }
@@ -517,6 +591,14 @@ public final class BattleshipSession: ObservableObject {
         onPulse: @escaping (HaloPulseKind) -> Void
     ) {
         guard engine.phase == .playing, engine.isPlayerTurn, !isAIFiring else { return }
+        if online {
+            guard peerReady, pendingShot == nil, BattleshipEngine.isValidCoord(coord),
+                  !engine.playerShots.contains(coord) else { return }
+            pendingShot = coord
+            engine.isPlayerTurn = false
+            send?(.shot(coord))
+            return
+        }
         guard let outcome = engine.firePlayerShot(at: coord) else { return }
         persist()
 
@@ -596,6 +678,7 @@ public final class BattleshipSession: ObservableObject {
     }
 
     private func persist() {
+        guard let saveURL else { return }
         AxolotlStorage.save(BattleshipSaveFile(engine: engine, matchID: matchID), to: saveURL)
     }
 }

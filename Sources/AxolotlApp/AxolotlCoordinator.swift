@@ -38,6 +38,7 @@ public final class AxolotlCoordinator: ObservableObject {
         didSet { UserDefaults.standard.set(accent?.rgb, forKey: "appearance.rgb") }
     }
 
+    let nearby = NearbyMatch()
     let terminal = TerminalWorkspace()
     @Published var toolTab = ActiveToolTab.shortcuts {
         didSet {
@@ -605,6 +606,7 @@ public final class AxolotlCoordinator: ObservableObject {
         guard category.isOptional else { return }
         if preferences.enabledCategories.contains(category) {
             if category == .media { media.stop() }
+            if category == .arcade { nearby.leave() }
             if category == .today { activity.stop() }
             preferences.enabledCategories.removeAll { $0 == category }
             if activeCategory == category {
@@ -642,7 +644,7 @@ public final class AxolotlCoordinator: ObservableObject {
             let effective = expansionState(for: id)
             let size = contentSize(for: state.metrics, state: effective)
             let needsKeyboard = effective == .expanded && (
-                (activeCategory == .arcade && ["hangman", "pearls", "cenote"].contains(activeGameID ?? "")) ||
+                (activeCategory == .arcade && ["hangman", "pearls", "cenote", "checkers", "battleship"].contains(activeGameID ?? "")) ||
                 (activeCategory == .tools && (toolTab == .terminal || focusShortcuts))
             )
             windowController.updatePanel(

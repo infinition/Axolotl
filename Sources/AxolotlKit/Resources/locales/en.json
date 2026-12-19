@@ -379,5 +379,20 @@
   "pearls_hint": "Swipe or use arrow keys to merge equal pearls.",
   "cenote_pause": "Pause",
   "cenote_hint": "Click or press Space to swim · Collect pearls",
-  "cenote_again": "Click or press Space to dive again"
+  "cenote_again": "Click or press Space to dive again",
+  "lan_host": "Host nearby game",
+  "lan_join": "Join",
+  "lan_code": "9-digit code",
+  "lan_share": "Share this code",
+  "lan_failed": "Connection failed. Check the code and local network.",
+  "lan_searching": "Searching for game…",
+  "lan_leave": "Leave session",
+  "lan_retry": "Back",
+  "lan_connected": "Connected game",
+  "lan_ready": "Waiting for player",
+  "lan_wait": "Their turn",
+  "lan_lost": "You lost",
+  "lan_light": "You play light",
+  "lan_dark": "You play dark",
+  "lan_usage": "Axolotl finds another Mac for a game of checkers or naval strategy."
 }

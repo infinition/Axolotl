@@ -566,6 +566,7 @@ public struct NotchRootView: View {
                 ),
                 tarotSession: coordinator.tarotSession,
                 hangmanSession: coordinator.hangmanSession,
+                nearby: coordinator.nearby,
                 checkersSession: coordinator.checkersSession,
                 battleshipSession: coordinator.battleshipSession,
                 catalog: coordinator.catalog,

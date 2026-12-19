@@ -91,6 +91,7 @@ cat > "$CONTENTS/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSBonjourServices</key><array><string>_axo-play._tcp</string></array>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -101,6 +102,7 @@ PLIST
 
 for lang in en fr; do
   usage="$(plutil -extract cal_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
+  network="$(plutil -extract lan_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
   camera="$(plutil -extract camera_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
   reminders="$(plutil -extract reminder_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
   automation="$(plutil -extract media_usage raw -o - "$ROOT/Sources/AxolotlKit/Resources/locales/$lang.json")"
@@ -109,7 +111,9 @@ for lang in en fr; do
   printf '"NSAppleEventsUsageDescription" = "%s";\n' "$automation" >> "$RESOURCES/$lang.lproj/InfoPlist.strings"
   printf '"NSRemindersFullAccessUsageDescription" = "%s";\n' "$reminders" >> "$RESOURCES/$lang.lproj/InfoPlist.strings"
   printf '"NSCameraUsageDescription" = "%s";\n' "$camera" >> "$RESOURCES/$lang.lproj/InfoPlist.strings"
+  printf '"NSLocalNetworkUsageDescription" = "%s";\n' "$network" >> "$RESOURCES/$lang.lproj/InfoPlist.strings"
   if [ "$lang" = fr ]; then
+    plutil -insert NSLocalNetworkUsageDescription -string "$network" "$CONTENTS/Info.plist"
     plutil -insert NSCameraUsageDescription -string "$camera" "$CONTENTS/Info.plist"
     plutil -insert NSRemindersFullAccessUsageDescription -string "$reminders" "$CONTENTS/Info.plist"
     plutil -insert NSAppleEventsUsageDescription -string "$automation" "$CONTENTS/Info.plist"
