@@ -17,12 +17,14 @@ public enum SafariMedia {
         case .pip:
             operation = """
             if (m.tagName === 'VIDEO') {
-                if (typeof m.webkitSetPresentationMode === 'function') {
-                    m.webkitSetPresentationMode(inPip() ? 'inline' : 'picture-in-picture')
+                const mode = inPip() ? 'inline' : 'picture-in-picture'
+                const native = typeof m.webkitSetPresentationMode === 'function'
+                if (native && (!m.webkitSupportsPresentationMode || m.webkitSupportsPresentationMode(mode))) {
+                    m.webkitSetPresentationMode(mode)
                 } else if (document.pictureInPictureElement === m) {
                     document.exitPictureInPicture()
                 } else if (m.requestPictureInPicture) {
-                    m.requestPictureInPicture()
+                    m.requestPictureInPicture().catch(() => {})
                 }
             }
             """

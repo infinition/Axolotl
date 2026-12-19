@@ -86,7 +86,22 @@ final class MediaStore: ObservableObject {
             discoverSafari()
         }
         guard detectionEnabled, detect else { return }
-        for client in [MusicSource.music, .spotify] {
+        let clients = [MusicSource.music, .spotify]
+        if source == .local && queue.isEmpty {
+            Task { [weak self, remote] in
+                for client in clients {
+                    guard self?.detect == true, self?.detectionEnabled == true, self?.source == .local,
+                          self?.queue.isEmpty == true else { return }
+                    guard !NSRunningApplication.runningApplications(withBundleIdentifier: client.bundleID).isEmpty,
+                          let current = try? await remote.read(client, action: .read), current.playing else { continue }
+                    guard self?.detect == true, self?.detectionEnabled == true, self?.source == .local,
+                          self?.queue.isEmpty == true else { return }
+                    self?.connect(client)
+                    return
+                }
+            }
+        }
+        for client in clients {
             DistributedNotificationCenter.default().publisher(for: client.notification)
                 .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
                 .sink { [weak self] note in
@@ -373,7 +388,11 @@ final class MediaStore: ObservableObject {
                 self.playbackRate = track.rate ?? 1
                 self.safariVideo = track.video == true
                 self.inPip = track.pip == true
-                if case .pip = action { self.problem = self.inPip == inPip ? "safari_pip_error" : nil }
+                if case .pip = action {
+                    self.problem = self.inPip == inPip ? "safari_pip_error" : nil
+                } else if self.problem == "safari_pip_error" {
+                    self.problem = nil
+                }
                 self.scheduleSafariRead()
             }
         }

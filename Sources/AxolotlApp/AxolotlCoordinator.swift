@@ -176,7 +176,7 @@ public final class AxolotlCoordinator: ObservableObject {
         switch effective {
         case .collapsed, .peeking:
             let captions = !discreet && media.playing ? media.captionCount : 0
-            let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
+            let rows = CGFloat((hasCompactStatus ? 1 : 0) + (showTrack || media.problem == "safari_pip_error" ? 1 : 0) + (upcoming.item == nil ? 0 : 1))
             let padding = rows > 0 || captions > 0 ? 6.0 : 0.0
             let extraHeight = rows * 22 + CGFloat(captions * 18) + padding
             let sideSpace: CGFloat = media.safariVideo ? 252 : media.hasTrack || visibleCategories.contains(.tools) ? 202 : (friendVisible || system.notice != nil || activity.hasBadge || hasCompactStatus ? 166 : 0)

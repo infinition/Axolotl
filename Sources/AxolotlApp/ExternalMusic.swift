@@ -72,7 +72,8 @@ actor ExternalMusic {
             switch action {
             case .read, .seek: return result
             default:
-                try await Task.sleep(for: .milliseconds(350))
+                if case .pip = action { try await Task.sleep(for: .milliseconds(850)) }
+                else { try await Task.sleep(for: .milliseconds(350)) }
                 return try safari(.read)
             }
         }

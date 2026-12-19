@@ -123,7 +123,12 @@ public struct NotchRootView: View {
             if !isExpanded {
                 VStack(spacing: 0) {
                     collapsedOrPeekingContent.frame(height: display.metrics.closedHeight)
-                    if coordinator.showTrack {
+                    if coordinator.media.problem == "safari_pip_error" {
+                        Button { coordinator.expand(to: .media, on: display.id) } label: {
+                            Text(coordinator.catalog.text("safari_pip_error")).font(.system(size: 10))
+                                .lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(palette.secondaryAccent)
+                        }.buttonStyle(.plain).frame(height: 22)
+                    } else if coordinator.showTrack {
                         Button { coordinator.expand(to: .media, on: display.id) } label: {
                             HStack(spacing: 6) {
                                 Text(coordinator.media.title).foregroundStyle(palette.foreground)
