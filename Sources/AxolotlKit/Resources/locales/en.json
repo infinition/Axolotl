@@ -367,5 +367,17 @@
   "safari_access": "Allow Automation and enable “Allow JavaScript from Apple Events” in Safari Developer settings.",
   "safari_hint": "Active Safari tab · Controls follow this tab.",
   "safari_empty": "Start media in the active tab, then click Safari.",
-  "safari_pip_error": "If Safari blocks picture in picture, use the Safari Page menu."
+  "safari_pip_error": "If Safari blocks picture in picture, use the Safari Page menu.",
+  "game_pearls_title": "Pearls 2048",
+  "game_pearls_subtitle": "Merge equal pearls to reach 2048",
+  "game_cenote_title": "Cenote",
+  "game_cenote_subtitle": "Swim through caves and collect golden pearls",
+  "arcade_score": "Score %d",
+  "arcade_best": "Best %d",
+  "arcade_over": "No moves left",
+  "pearls_win": "2048 reached! Keep going for a new record.",
+  "pearls_hint": "Swipe or use arrow keys to merge equal pearls.",
+  "cenote_pause": "Pause",
+  "cenote_hint": "Click or press Space to swim · Collect pearls",
+  "cenote_again": "Click or press Space to dive again"
 }

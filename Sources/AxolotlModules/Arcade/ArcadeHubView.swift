@@ -38,7 +38,13 @@ public enum ArcadeCatalog {
             supportsNetwork: false,
             isPlayable: true,
             preferredExpandedSize: CGSize(width: 564, height: 398)
-        )
+        ),
+        MiniGameDescriptor(id: "pearls", titleKey: "game_pearls_title", subtitleKey: "game_pearls_subtitle",
+                           displayMode: .inlineNotch, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 397)),
+        MiniGameDescriptor(id: "cenote", titleKey: "game_cenote_title", subtitleKey: "game_cenote_subtitle",
+                           displayMode: .inlineNotch, supportsNetwork: false, isPlayable: true,
+                           preferredExpandedSize: CGSize(width: 564, height: 407))
     ]
 }
 
@@ -87,6 +93,7 @@ public struct ArcadeHubView: View {
 
     private func isGameResumable(_ gameID: String) -> Bool {
         switch gameID {
+        case "pearls": UserDefaults.standard.data(forKey: "pearls.board") != nil
         case "tarot": !tarotSession.cards.isEmpty
         case "checkers": checkersSession.hasResumableGame
         case "battleship": battleshipSession.hasResumableGame
@@ -103,7 +110,11 @@ public struct ArcadeHubView: View {
 
     public var body: some View {
         Group {
-            if activeGameID == "tarot" {
+            if activeGameID == "pearls" {
+                PearlsView(catalog: catalog, palette: palette, back: closeActiveGame, pulse: onPulse)
+            } else if activeGameID == "cenote" {
+                CenoteView(catalog: catalog, palette: palette, back: closeActiveGame, pulse: onPulse)
+            } else if activeGameID == "tarot" {
                 TarotNotchView(
                     session: tarotSession,
                     catalog: catalog,
@@ -185,7 +196,7 @@ public struct ArcadeHubView: View {
                 }
             }
 
-            HStack(spacing: 11) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                 ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
                     GameCoverCardView(
                         game: game,

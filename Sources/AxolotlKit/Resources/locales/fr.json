@@ -367,5 +367,17 @@
   "safari_access": "Safari nécessite Automatisation et « Autoriser JavaScript à partir d’événements Apple » dans ses réglages Développeur.",
   "safari_hint": "Onglet actif de Safari · Les commandes suivent cet onglet.",
   "safari_empty": "Lance un média dans l’onglet actif, puis clique sur Safari.",
-  "safari_pip_error": "Si Safari bloque l’incrustation, utilise le menu Page de Safari."
+  "safari_pip_error": "Si Safari bloque l’incrustation, utilise le menu Page de Safari.",
+  "game_pearls_title": "Nacres 2048",
+  "game_pearls_subtitle": "Fusionne les perles de même valeur pour atteindre 2048",
+  "game_cenote_title": "Cénote",
+  "game_cenote_subtitle": "Traverse les grottes et attrape les perles dorées",
+  "arcade_score": "Score %d",
+  "arcade_best": "Record %d",
+  "arcade_over": "Grille bloquée",
+  "pearls_win": "2048 atteint ! Continue pour battre ton record.",
+  "pearls_hint": "Glisse ou utilise les flèches pour fusionner les perles de même valeur.",
+  "cenote_pause": "Pause",
+  "cenote_hint": "Clic ou espace pour nager · Attrape les perles",
+  "cenote_again": "Clic ou espace pour replonger"
 }

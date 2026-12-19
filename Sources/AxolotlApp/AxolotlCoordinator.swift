@@ -194,7 +194,7 @@ public final class AxolotlCoordinator: ObservableObject {
                         height: descriptor.preferredExpandedSize.height + topClearance
                     )
                 }
-                return CGSize(width: width, height: 282 + topClearance)
+                return CGSize(width: width, height: 417 + topClearance)
             case .media:
                 return CGSize(width: width, height: 441 + topClearance)
             case .settings:
@@ -386,7 +386,7 @@ public final class AxolotlCoordinator: ObservableObject {
         }
         gestureMonitor.allowHorizontal = { [weak self] in
             guard let self else { return false }
-            return self.activeCategory == .arcade || self.pointerInHeader
+            return (self.activeCategory == .arcade && self.activeGameID == nil) || self.pointerInHeader
         }
         gestureMonitor.onSwipeDragDelta = { [weak self] delta in
             guard let self, self.preferences.enableLiquidElasticity else { return }
@@ -642,7 +642,7 @@ public final class AxolotlCoordinator: ObservableObject {
             let effective = expansionState(for: id)
             let size = contentSize(for: state.metrics, state: effective)
             let needsKeyboard = effective == .expanded && (
-                (activeCategory == .arcade && activeGameID == "hangman") ||
+                (activeCategory == .arcade && ["hangman", "pearls", "cenote"].contains(activeGameID ?? "")) ||
                 (activeCategory == .tools && (toolTab == .terminal || focusShortcuts))
             )
             windowController.updatePanel(

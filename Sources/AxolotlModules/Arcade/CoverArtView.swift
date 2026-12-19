@@ -66,7 +66,7 @@ public struct GameCoverCardView: View {
                 }
                 .padding(9)
             }
-            .frame(width: isSelected ? 124 : 108, height: isSelected ? 142 : 122)
+            .frame(maxWidth: .infinity).frame(height: 119)
             .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -98,6 +98,8 @@ public struct GameCoverCardView: View {
 
     private var accentColor: Color {
         switch game.id {
+        case "pearls": Color.mint
+        case "cenote": Color.cyan
         case "tarot": Color(red: 0.87, green: 0.70, blue: 0.38)
         case "hangman": Color(red: 0.48, green: 0.88, blue: 0.76)
         case "checkers": Color(red: 0.94, green: 0.62, blue: 0.36)
@@ -141,6 +143,20 @@ public struct GameCoverCardView: View {
             let w = geo.size.width
             let h = geo.size.height
             switch game.id {
+            case "cenote":
+                Canvas { context, size in
+                    context.scaleBy(x: size.width / 365, y: size.height / 284)
+                    CenoteView.draw(Cenote(), in: &context)
+                }
+            case "pearls":
+                HStack(spacing: 4) {
+                    ForEach([2, 4, 8], id: \.self) { value in
+                        Text(value.formatted()).font(.system(size: 16, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.black.opacity(0.8)).frame(width: 31, height: 33)
+                            .background(value == 2 ? Color.cyan : value == 4 ? .mint : .yellow, in: RoundedRectangle(cornerRadius: 8))
+                            .offset(y: value == 4 ? -7 : 0)
+                    }
+                }.position(x: w * 0.5, y: h * 0.48)
             case "tarot":
                 ZStack {
                     Circle()
