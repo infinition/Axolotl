@@ -108,23 +108,37 @@ public final class DesktopPet: ObservableObject {
             guard !Task.isCancelled else { return }
             panel.orderOut(nil)
             try? await Task.sleep(for: .milliseconds(480))
-            var phase = 0.0
-            while !Task.isCancelled && self?.mode == "climb" {
-                if let rect = self?.activeWindow(), let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) {
-                    let top = min(screen.visibleFrame.maxY - 28, rect.maxY)
-                    let origin = CGPoint(x: rect.midX - 42 + (rect.width/2 - 35) * sin(phase), y: top-36+abs(sin(phase*18))*3)
-                    if !panel.isVisible {
-                        panel.setFrameOrigin(CGPoint(x: origin.x, y: origin.y-26))
-                        panel.orderFrontRegardless()
-                    }
-                    await NSAnimationContext.runAnimationGroup { ctx in
-                        ctx.duration = 0.18
-                        panel.animator().setFrameOrigin(origin)
-                    }
+            var phase: CGFloat = 0
+            while !Task.isCancelled, self?.mode == "climb" {
+                if let origin = self?.climberOrigin(phase: phase) {
+                    await Self.moveClimber(panel, to: origin)
                     phase += 0.043
-                } else { panel.orderOut(nil) }
-                try? await Task.sleep(for: .milliseconds(panel.isVisible ? 25 : 900))
+                } else {
+                    panel.orderOut(nil)
+                }
+                let delay: Duration = panel.isVisible ? .milliseconds(25) : .milliseconds(900)
+                try? await Task.sleep(for: delay)
             }
+        }
+    }
+
+    private func climberOrigin(phase: CGFloat) -> CGPoint? {
+        guard let rect = activeWindow(),
+              let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) else { return nil }
+        let top = min(screen.visibleFrame.maxY - 28, rect.maxY)
+        let travel = (rect.width / 2 - 35) * sin(phase)
+        let bounce = abs(sin(phase * 18)) * 3
+        return CGPoint(x: rect.midX - 42 + travel, y: top - 36 + bounce)
+    }
+
+    private static func moveClimber(_ panel: NSPanel, to origin: CGPoint) async {
+        if !panel.isVisible {
+            panel.setFrameOrigin(CGPoint(x: origin.x, y: origin.y - 26))
+            panel.orderFrontRegardless()
+        }
+        await NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.18
+            panel.animator().setFrameOrigin(origin)
         }
     }
 
