@@ -418,7 +418,7 @@
   "golf_win": "In the hole! Try the next course.",
   "game_corals_title": "Corals",
   "game_corals_subtitle": "Match groups of four on your desktop.",
-  "corals_help": "Connect four matching symbols. Arrows move, up rotates, space drops, Escape pauses.",
+  "corals_help": "Connect four matching symbols. Arrows move, up rotates, space drops. Escape pauses, Return resumes.",
   "corals_again": "Restart",
   "game_rhythm_title": "Pulse",
   "game_rhythm_subtitle": "Catch the beat of your Mac audio.",
@@ -433,5 +433,12 @@
   "game_climb_title": "Hide and seek",
   "game_climb_subtitle": "Switch apps to make it jump. Stop from the Axolotl menu.",
   "pet_stop": "Stop desktop companion game",
-  "audio_usage": "Pulse uses Mac audio to detect beats. No sound is stored."
+  "audio_usage": "Pulse uses Mac audio to detect beats. No sound is stored.",
+  "corals_close": "Close Corals",
+  "corals_alpha": "Game opacity",
+  "corals_left": "Left",
+  "corals_right": "Right",
+  "corals_down": "Move down",
+  "corals_drop": "Drop instantly",
+  "corals_unpin": "Unpin"
 }

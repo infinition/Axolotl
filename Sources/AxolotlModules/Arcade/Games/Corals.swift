@@ -26,10 +26,25 @@ struct Reef {
         var copy = self
         copy.x += dx
         copy.y += dy
-        if spin { copy.rotation = (rotation + 1) % 4 }
+        if spin {
+            copy.rotation = (rotation + 1) % 4
+            if !copy.fits {
+                // Pivot around the other pearl when a wall blocks the rotation.
+                let partner = copy.points[1]
+                copy.x += copy.x - partner.0
+                copy.y += copy.y - partner.1
+            }
+        }
         guard copy.fits else { return false }
         self = copy
         return true
+    }
+
+    var landing: [(Int, Int)] {
+        guard !lost else { return [] }
+        var copy = self
+        while copy.move(0, 1) {}
+        return copy.points
     }
 
     mutating func fall(drop: Bool = false) {
@@ -78,31 +93,95 @@ struct Reef {
     }
 }
 
-private class ReefPanel: NSPanel {
+@MainActor
+final class ReefGame: ObservableObject {
+    @Published private(set) var reef = Reef()
+    @Published private(set) var playing = false
+    @Published var pinned = false
+
+    func toggle() {
+        if reef.lost { reef = Reef() }
+        playing.toggle()
+    }
+
+    func pause() {
+        if playing { playing = false }
+    }
+
+    @discardableResult
+    func input(_ key: UInt16, repeating: Bool = false) -> Bool {
+        switch key {
+        case 53: pause()
+        case 36, 76: if !repeating { toggle() }
+        case 123, 124, 125, 126, 49:
+            guard playing else { return false }
+            switch key {
+            case 123: reef.move(-1, 0)
+            case 124: reef.move(1, 0)
+            case 125: reef.fall()
+            case 126: if !repeating { reef.move(0, 0, spin: true) }
+            default: if !repeating { reef.fall(drop: true) }
+            }
+            if reef.lost { pause() }
+        default: return false
+        }
+        return true
+    }
+}
+
+final class ReefPanel: NSPanel {
+    let game = ReefGame()
     override var canBecomeKey: Bool { true }
+
+    override func resignKey() {
+        game.pause()
+        super.resignKey()
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, isKeyWindow,
+           event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+           game.input(event.keyCode, repeating: event.isARepeat) { return }
+        super.sendEvent(event)
+    }
+
+    func fit(on screen: NSScreen) {
+        let area = screen.visibleFrame.insetBy(dx: 14, dy: 14)
+        let size = CGSize(width: min(360, area.width), height: min(620, area.height))
+        let x = isVisible ? max(area.minX, min(frame.minX, area.maxX - size.width)) : area.maxX - size.width
+        let y = isVisible ? max(area.minY, min(frame.minY, area.maxY - size.height)) : area.midY - size.height / 2
+        setFrame(CGRect(origin: CGPoint(x: x, y: y), size: size), display: true)
+    }
 }
 
 @MainActor
 enum CoralDesktop {
-    static var panel: NSPanel?
+    static var panel: ReefPanel?
     static func show(_ catalog: LocalizationCatalog, _ palette: AxolotlPalette) {
-        if let panel { panel.makeKeyAndOrderFront(nil); return }
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? .main else { return }
-        let area = screen.visibleFrame.insetBy(dx: 20, dy: 20)
-        let h = min(area.height, 600), w = min(360, area.width)
-        let frame = CGRect(x: area.maxX - w, y: area.midY - h / 2, width: w, height: h)
-        let window = ReefPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        if let panel {
+            panel.fit(on: screen)
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = ReefPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.backgroundColor = .clear
         window.isOpaque = false
         window.isMovableByWindowBackground = true
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: CoralBoard(catalog: catalog, palette: palette))
+        let host = NSHostingView(rootView: CoralBoard(game: window.game, catalog: catalog, palette: palette))
+        // AppKit sets the frame. The Canvas ideal size must not grow the window.
+        host.sizingOptions = []
+        window.contentView = host
+        window.fit(on: screen)
         panel = window
         window.makeKeyAndOrderFront(nil)
+        if window.isKeyWindow { window.game.toggle() }
     }
 
     static func close() {
+        panel?.game.pause()
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
@@ -110,76 +189,107 @@ enum CoralDesktop {
 }
 
 private struct CoralBoard: View {
+    @ObservedObject var game: ReefGame
     let catalog: LocalizationCatalog
     let palette: AxolotlPalette
-    @State private var reef = Reef()
-    @State private var playing = false
     @AppStorage("corals.best") private var best = 0
     @AppStorage("corals.alpha") private var alpha = 0.72
-    @FocusState private var focus: Bool
+
+    private var reef: Reef { game.reef }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 10) {
             HStack {
-                Text(catalog.text("game_corals_title")).bold()
+                Text(catalog.text("game_corals_title")).font(.headline)
                 Spacer()
-                Text(catalog.format("arcade_score", reef.score))
-                Button { CoralDesktop.close() } label: { Image(systemName: "xmark.circle.fill") }
+                Text(catalog.format("arcade_score", reef.score)).monospacedDigit()
+                Button { CoralDesktop.close() } label: { Image(systemName: "xmark.circle.fill").frame(width: 24, height: 24) }
+                    .help(catalog.text("corals_close"))
             }
             HStack {
                 Text(catalog.format("arcade_best", best))
                 Spacer()
                 Image(systemName: "circle.lefthalf.filled")
-                Slider(value: $alpha, in: 0.12...0.95).frame(width: 92).tint(palette.accent)
-                Button { CoralDesktop.panel?.level = CoralDesktop.panel?.level == .floating ? .normal : .floating } label: { Image(systemName: "pin") }
+                Slider(value: $alpha, in: 0.12...0.95).frame(maxWidth: 92).tint(palette.accent)
+                    .accessibilityLabel(catalog.text("corals_alpha"))
+                Button {
+                    game.pinned.toggle()
+                    CoralDesktop.panel?.level = game.pinned ? .floating : .normal
+                } label: { Image(systemName: game.pinned ? "pin.fill" : "pin").frame(width: 24, height: 24) }
+                    .help(catalog.text(game.pinned ? "corals_unpin" : "favorite"))
             }
-            Canvas { c,s in
-                let step = min(s.width / 8, s.height / 13)
-                let colors = [Color.clear, Color.teal, Color.orange, Color.indigo, Color.green]
-                var board = reef.cells
-                if !reef.lost {
-                    for (i,p) in reef.points.enumerated() { board[p.1*8+p.0] = reef.pair[i] }
-                }
-                for (i,n) in board.enumerated() {
-                    let rect = CGRect(x: s.width/2 + CGFloat(i%8-4)*step, y: CGFloat(i/8)*step, width: step, height: step)
-                    let shape = Path(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5), cornerRadius: step * 0.3)
-                    c.fill(shape, with: .color(n == 0 ? .white.opacity(0.08) : colors[n]))
-                    if n > 0 {
-                        c.draw(Image(systemName: ["","circle","triangle","diamond","star"][n]), in: rect.insetBy(dx: step*0.28, dy: step*0.28))
+            board
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    if !game.playing {
+                        Button { toggle() } label: {
+                            Label(catalog.text(reef.lost ? "corals_again" : "arcade_resume"), systemImage: "play.fill")
+                                .font(.headline).padding(14).foregroundStyle(palette.onAccent)
+                                .background(palette.accentFill, in: Capsule())
+                        }
                     }
                 }
+            HStack(spacing: 6) {
+                control(123, "arrow.left", "corals_left")
+                control(126, "rotate.right", "battleship_rotate")
+                control(125, "arrow.down", "corals_down")
+                control(124, "arrow.right", "corals_right")
+                control(49, "arrow.down.to.line", "corals_drop")
+                Button { toggle() } label: {
+                    Image(systemName: game.playing ? "pause.fill" : "play.fill")
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(palette.accentFill, in: RoundedRectangle(cornerRadius: 9))
+                        .foregroundStyle(palette.onAccent)
+                }.help(catalog.text(game.playing ? "focus_pause" : reef.lost ? "corals_again" : "arcade_resume"))
             }
             Text(catalog.text("corals_help")).font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Button(catalog.text(reef.lost ? "corals_again" : playing ? "cenote_pause" : "arcade_play")) {
-                if reef.lost { reef = Reef() }
-                playing.toggle()
-                focus = true
-            }.padding(7).background(palette.accentFill, in: Capsule()).foregroundStyle(palette.onAccent)
-        }.padding(15).foregroundStyle(.white).buttonStyle(.plain)
+        }.padding(14).foregroundStyle(.white).buttonStyle(.plain)
         .background(.black.opacity(alpha), in: RoundedRectangle(cornerRadius: 22))
-        .focusable().focusEffectDisabled().focused($focus).onAppear { focus = true }
-        .onKeyPress { event in
-            if event.key == .escape { playing = false; return .handled }
-            guard playing else { return .ignored }
-            switch event.key {
-            case .leftArrow: reef.move(-1, 0)
-            case .rightArrow: reef.move(1, 0)
-            case .upArrow: reef.move(0, 0, spin: true)
-            case .downArrow: reef.fall()
-            case .space: reef.fall(drop: true)
-            default: return .ignored
-            }
-            return .handled
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { event in
-            if event.object as? NSWindow === CoralDesktop.panel { playing = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            if let panel = CoralDesktop.panel, let screen = panel.screen ?? NSScreen.main { panel.fit(on: screen) }
         }
         .onChange(of: reef.score) { _, value in best = max(best, value) }
-        .onChange(of: reef.lost) { _, lost in if lost { playing = false } }
-        .task(id: playing) {
-            while playing && !Task.isCancelled {
+        .task(id: game.playing) {
+            while game.playing && !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(max(165, 720 - reef.score / 4))) } catch { return }
-                if playing { reef.fall() }
+                if !Task.isCancelled { game.input(125) }
+            }
+        }
+    }
+
+    private func toggle() {
+        CoralDesktop.panel?.makeKeyAndOrderFront(nil)
+        game.toggle()
+    }
+
+    private func control(_ key: UInt16, _ icon: String, _ label: String) -> some View {
+        Button { game.input(key) } label: {
+            Image(systemName: icon).frame(maxWidth: .infinity, minHeight: 32)
+                .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
+        }.disabled(!game.playing).help(catalog.text(label)).accessibilityLabel(catalog.text(label))
+    }
+
+    private var board: some View {
+        Canvas { c,s in
+            let step = min(s.width / CGFloat(Reef.width), s.height / CGFloat(Reef.height))
+            guard step > 4 else { return }
+            let colors = [Color.clear, Color.teal, Color.orange, Color.indigo, Color.green]
+            let active = reef.lost ? [] : reef.points.map { $0.1 * Reef.width + $0.0 }
+            let landing = reef.landing.map { $0.1 * Reef.width + $0.0 }
+            let x = (s.width - CGFloat(Reef.width) * step) / 2
+            let y = (s.height - CGFloat(Reef.height) * step) / 2
+            for (i,cell) in reef.cells.enumerated() {
+                let rect = CGRect(x: x + CGFloat(i % Reef.width) * step, y: y + CGFloat(i / Reef.width) * step, width: step, height: step)
+                let shape = Path(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5), cornerRadius: step * 0.3)
+                let index = active.firstIndex(of: i)
+                let n = index.map { reef.pair[$0] } ?? cell
+                c.fill(shape, with: .color(n == 0 ? .white.opacity(0.08) : colors[n]))
+                if n > 0 {
+                    if index != nil { c.stroke(shape, with: .color(.white.opacity(0.85)), lineWidth: 1.3) }
+                    c.draw(Image(systemName: ["","circle","triangle","diamond","star"][n]), in: rect.insetBy(dx: step*0.28, dy: step*0.28))
+                } else if let k = landing.firstIndex(of: i) {
+                    c.stroke(shape, with: .color(colors[reef.pair[k]].opacity(0.9)), style: StrokeStyle(lineWidth: 1.5, dash: [4,3]))
+                }
             }
         }
     }

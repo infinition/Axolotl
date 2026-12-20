@@ -21,6 +21,43 @@ final class DesktopGameTests: XCTestCase {
         XCTAssertTrue(reef.fits)
     }
 
+    @MainActor func testReefPauseResumeAndSingleDrop() {
+        let game = ReefGame()
+        game.input(36)
+        XCTAssertTrue(game.playing)
+        game.input(123)
+        XCTAssertEqual(game.reef.x, 2)
+        game.input(126)
+        XCTAssertEqual(game.reef.rotation, 1)
+        let target = game.reef.landing
+        game.input(49)
+        game.input(49, repeating: true)
+        XCTAssertEqual(game.reef.cells.filter { $0 != 0 }.count, 2)
+        XCTAssertTrue(target.allSatisfy { game.reef.cells[$0.1 * Reef.width + $0.0] > 0 })
+        game.input(53)
+        XCTAssertFalse(game.playing)
+        game.input(125)
+        XCTAssertEqual(game.reef.y, 0)
+        game.input(36)
+        game.input(125)
+        XCTAssertEqual(game.reef.y, 1)
+        game.pause()
+    }
+
+    func testReefRotatesAtWallsAndFloor() {
+        var reef = Reef()
+        XCTAssertTrue(reef.move(0, 0, spin: true))
+        while reef.move(-1, 0) {}
+        XCTAssertTrue(reef.move(0, 0, spin: true))
+        XCTAssertTrue(reef.fits)
+        XCTAssertTrue(reef.move(0, 0, spin: true))
+        XCTAssertTrue(reef.fits)
+        XCTAssertTrue(reef.move(0, 0, spin: true))
+        while reef.move(0, 1) {}
+        XCTAssertTrue(reef.move(0, 0, spin: true))
+        XCTAssertTrue(reef.fits)
+    }
+
     func testBeatsPredictNextPulseAndConsumeOnce() {
         var track = BeatTracker()
         track.add(0.7, at: 0)

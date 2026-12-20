@@ -418,7 +418,7 @@
   "golf_win": "Dans le trou ! Passe au parcours suivant.",
   "game_corals_title": "Coraux",
   "game_corals_subtitle": "Forme des groupes de quatre sur le bureau.",
-  "corals_help": "Groupe quatre symboles identiques. Flèches pour bouger, haut pour tourner, espace pour lâcher, Échap pour la pause.",
+  "corals_help": "Groupe quatre symboles identiques. Flèches pour bouger, haut pour tourner, espace pour lâcher. Échap met en pause, Entrée reprend.",
   "corals_again": "Rejouer",
   "game_rhythm_title": "Pulsations",
   "game_rhythm_subtitle": "Suis les pulsations du son du Mac.",
@@ -433,5 +433,12 @@
   "game_climb_title": "Cache-cache",
   "game_climb_subtitle": "Change d’app pour le faire sauter. Arrêt depuis le menu Axolotl.",
   "pet_stop": "Arrêter le jeu de bureau animé",
-  "audio_usage": "Pulsations utilise le son du Mac pour détecter les temps. Aucun son n’est conservé."
+  "audio_usage": "Pulsations utilise le son du Mac pour détecter les temps. Aucun son n’est conservé.",
+  "corals_close": "Fermer Coraux",
+  "corals_alpha": "Opacité du jeu",
+  "corals_left": "Gauche",
+  "corals_right": "Droite",
+  "corals_down": "Descendre",
+  "corals_drop": "Chute immédiate",
+  "corals_unpin": "Désépingler"
 }
