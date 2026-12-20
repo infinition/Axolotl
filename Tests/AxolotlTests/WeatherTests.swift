@@ -17,6 +17,45 @@ final class WeatherTests: XCTestCase {
         XCTAssertTrue(water.takeFragments().allSatisfy { $0.x < 45 || $0.x >= 695 })
     }
 
+    func testRunoffHitsForegroundEvenWhenSkylineBelongsToRearWindow() {
+        let back = window(1, 0, 60, 110)
+        let front = window(2, 80, 135, 170)
+        let shield = RainShield(bounds: CGRect(x: 0, y: 0, width: 300, height: 400),
+                                windows: [front.frame, back.frame])
+        let start = CGPoint(x: 112, y: 73)
+        XCTAssertEqual(shield.contact(from: start, to: CGPoint(x: 112, y: 159)),
+                       .top(CGPoint(x: 112, y: 135)))
+        XCTAssertEqual(shield.contact(from: CGPoint(x: 112, y: 136), to: CGPoint(x: 123, y: 175)), .blocked)
+        XCTAssertEqual(shield.contact(from: CGPoint(x: 255, y: 145), to: CGPoint(x: 245, y: 151)), .blocked)
+        XCTAssertEqual(shield.contact(from: CGPoint(x: 255, y: 125), to: CGPoint(x: 245, y: 129)), .clear)
+        XCTAssertFalse(shield.exposed.contains { $0.contains(CGPoint(x: 95, y: 160)) })
+    }
+
+    func testMaskMatchesUnionAndRestoresExposedAreasOnMove() {
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 350)
+        let back = window(1, 40, 100, 160).frame
+        for front in [window(2, 95, 140, 180).frame, window(2, 250, -20, 200).frame] {
+            let shield = RainShield(bounds: bounds, windows: [front, back])
+            for x in stride(from: 2, to: 400, by: 9) {
+                for y in stride(from: 2, to: 350, by: 7) {
+                    let p = CGPoint(x: x, y: y)
+                    XCTAssertEqual(shield.exposed.contains { $0.contains(p) }, !front.contains(p) && !back.contains(p))
+                }
+            }
+        }
+        XCTAssertEqual(RainShield(bounds: bounds, windows: []).exposed, [bounds])
+        XCTAssertTrue(RainShield(bounds: bounds, windows: [bounds]).exposed.isEmpty)
+    }
+
+    func testRainCannotTunnelThroughThinWindowOrCorner() {
+        let shield = RainShield(bounds: CGRect(x: 0, y: 0, width: 300, height: 400),
+                                windows: [window(1, 40, 120, 100, height: 12).frame])
+        XCTAssertEqual(shield.contact(from: CGPoint(x: 90, y: 100), to: CGPoint(x: 110, y: 180)),
+                       .top(CGPoint(x: 95, y: 120)))
+        XCTAssertEqual(shield.contact(from: CGPoint(x: 37, y: 119), to: CGPoint(x: 45, y: 139)), .blocked)
+        XCTAssertEqual(shield.contact(from: CGPoint(x: 37, y: 119), to: CGPoint(x: 41, y: 150)), .clear)
+    }
+
     func testSnowPilesAndShakeReleasesItUnderGravity() throws {
         var snow = WeatherPhysics(width: 350, rain: false)
         snow.update([window(1, 50, 100, 200)], interval: 0.1)

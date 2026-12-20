@@ -20,6 +20,9 @@ final class WeatherLayer {
 
     init() {
         let center = NSWorkspace.shared.notificationCenter
+        center.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.lastRefresh = 0 }.store(in: &subscriptions)
         center.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -100,15 +103,16 @@ final class WeatherLayer {
         guard now >= resumeAt else { lastFrame = now; return }
         let elapsed = now - lastRefresh
         let dragging = NSEvent.pressedMouseButtons != 0
-        if elapsed > (dragging ? 0.075 : 0.85) {
+        if elapsed > (dragging ? 0.04 : 0.65) {
             lastRefresh = now
             let windows = CGWindowListCopyWindowInfo(widgets ? .optionOnScreenOnly : [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-            let next: [WeatherWindow] = (windows ?? []).compactMap { item in
+            guard let windows else { return }
+            let overlays = Set(panels.map { UInt32($0.windowNumber) })
+            let next: [WeatherWindow] = windows.compactMap { item in
                 guard let layer = item[kCGWindowLayer as String] as? Int,
-                      layer == 0 || (widgets && layer < 0 && layer > Int(CGWindowLevelForKey(.desktopWindow))),
+                      layer == 0 || layer == NSWindow.Level.floating.rawValue || (widgets && layer < 0 && layer > Int(CGWindowLevelForKey(.desktopWindow))),
                       (item[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
-                      item[kCGWindowOwnerPID as String] as? Int32 != ProcessInfo.processInfo.processIdentifier,
-                      let id = item[kCGWindowNumber as String] as? UInt32,
+                      let id = item[kCGWindowNumber as String] as? UInt32, !overlays.contains(id),
                       let bounds = item[kCGWindowBounds as String] as? NSDictionary,
                       let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 65, rect.height > 55 else { return nil }
                 if layer < 0 {
@@ -147,9 +151,11 @@ private final class PrecipitationView: NSView {
         var landed = false
     }
     private var drops = [Drop]()
+    private lazy var shield = RainShield(bounds: bounds, windows: [])
     private lazy var field = WeatherPhysics(width: bounds.width, rain: rain)
     private var fragments = [WeatherPhysics.Fragment]()
 
+    private var coveredByBackdrop = false
     private var switching = false
     private var visibleIDs = Set<UInt32>()
     private var spaces: [(Set<UInt32>, WeatherPhysics)] = []
@@ -164,16 +170,38 @@ private final class PrecipitationView: NSView {
             if spaces.count > 6 { spaces.removeLast() }
         }
         field = WeatherPhysics(width: bounds.width, rain: rain)
+        shield = RainShield(bounds: bounds, windows: [])
         drops.removeAll { $0.landed }
         needsDisplay = true
     }
 
     func update(_ windows: [WeatherWindow], interval: Double) {
-        let local = windows.compactMap { window -> WeatherWindow? in
+        var local = [WeatherWindow]()
+        var obstacles = [CGRect]()
+        coveredByBackdrop = false
+        // The window server lists frontmost windows first. A maximized
+        // background is scenery, but it hides ledges behind it.
+        for window in windows {
             let rect = window.frame.offsetBy(dx: -offset.x, dy: -offset.y)
-            guard rect.intersects(bounds), rect.minY > 0, rect.minY < bounds.height,
-                  rect.width < bounds.width * 0.98 || rect.height < bounds.height * 0.87 else { return nil }
-            return WeatherWindow(id: window.id, frame: rect)
+            guard rect.intersects(bounds) else { continue }
+            let visible = rect.intersection(bounds)
+            if visible.width >= bounds.width * 0.98 && visible.height >= bounds.height * 0.87 {
+                if rain {
+                    coveredByBackdrop = true
+                    break
+                }
+                continue
+            }
+            if rain { obstacles.append(rect) }
+            guard rect.minY > 0, rect.minY < bounds.height else { continue }
+            local.append(WeatherWindow(id: window.id, frame: rect))
+        }
+        if rain {
+            shield = RainShield(bounds: bounds, windows: obstacles)
+            fragments.removeAll { particle in
+                let point = CGPoint(x: particle.x, y: particle.y)
+                return shield.contact(from: point, to: point) == .blocked
+            }
         }
         visibleIDs = Set(local.map(\.id))
         if switching {
@@ -183,6 +211,13 @@ private final class PrecipitationView: NSView {
             }
         }
         field.update(local, interval: interval)
+        if coveredByBackdrop {
+            // Do not turn newly hidden ledges into falling water.
+            fragments.removeAll { particle in
+                particle.source.map { !visibleIDs.contains($0) } ?? false
+            }
+            if local.isEmpty { drops.removeAll { $0.landed } }
+        }
     }
 
     func step(dt: Double, now: Double) {
@@ -198,12 +233,21 @@ private final class PrecipitationView: NSView {
                 p.fade -= dt * (rain ? 5 : 0.55)
                 if rain { p.radius = min(5, p.radius + dt * 15) }
             } else {
-                let old = p.y
+                var old = CGPoint(x: p.x, y: p.y)
                 p.x += dt * (rain ? -75 : 22 * sin(now + Double(i)))
                 p.y += dt * p.speed
                 if p.x < 0 { p.x += bounds.width }
                 if p.x > bounds.width { p.x -= bounds.width }
-                if let top = field.deposit(x: p.x, from: old, to: p.y, amount: rain ? p.radius * 0.12 : p.radius * 1.65) {
+                if abs(old.x - p.x) > bounds.width / 2 { old.x = p.x }
+                let destination = CGPoint(x: p.x, y: p.y)
+                let contact = rain ? shield.contact(from: old, to: destination) : .clear
+                if contact == .blocked {
+                    p.fade = 0
+                } else if case let .top(hit) = contact {
+                    p.x = hit.x
+                    p.y = field.deposit(x: hit.x, from: old.y, to: hit.y, amount: p.radius * 0.12) ?? hit.y
+                    p.landed = true
+                } else if let top = field.deposit(x: p.x, from: old.y, to: p.y, amount: rain ? p.radius * 0.12 : p.radius * 1.65) {
                     p.y = top
                     p.landed = true
                     if !rain { p.fade = 0 }
@@ -221,16 +265,26 @@ private final class PrecipitationView: NSView {
         var falling = [WeatherPhysics.Fragment]()
         falling.reserveCapacity(fragments.count)
         for var fragment in fragments {
-            let from = fragment.y
+            let from = CGPoint(x: fragment.x, y: fragment.y)
             fragment.advance(dt)
+            if rain {
+                switch shield.contact(from: from, to: CGPoint(x: fragment.x, y: fragment.y)) {
+                case .blocked: continue
+                case let .top(hit):
+                    field.deposit(x: hit.x, from: from.y, to: hit.y, amount: fragment.amount)
+                    continue
+                case .clear: break
+                }
+            }
             guard fragment.y < bounds.height, fragment.x >= 0, fragment.x < bounds.width else { continue }
-            if field.deposit(x: fragment.x, from: from, to: fragment.y, amount: fragment.amount,
+            if field.deposit(x: fragment.x, from: from.y, to: fragment.y, amount: fragment.amount,
                              ignoring: fragment.source) == nil {
                 falling.append(fragment)
             }
         }
         field.settle(dt: dt)
         for fragment in field.takeFragments() where falling.count < 1500 {
+            if coveredByBackdrop, let source = fragment.source, !visibleIDs.contains(source) { continue }
             let count = min(6, max(1, Int(ceil(fragment.amount / 2))))
             for _ in 0..<count {
                 var chunk = fragment
@@ -247,6 +301,10 @@ private final class PrecipitationView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(bounds)
+        if rain {
+            guard !shield.exposed.isEmpty else { return }
+            context.clip(to: shield.exposed)
+        }
         drawDeposits(context)
         context.setLineWidth(1)
         context.setStrokeColor(NSColor(red: 0.62, green: 0.82, blue: 1, alpha: 0.65).cgColor)
