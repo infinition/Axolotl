@@ -24,8 +24,13 @@ jobs:
         run: scripts/build_app.sh --dmg
       - name: Create zip and checksums
         run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/Axolotl.app dist/Axolotl.zip
-          shasum -a 256 dist/Axolotl.dmg dist/Axolotl.zip > dist/checksums-sha256.txt
+          cd dist
+          version="$(plutil -extract CFBundleShortVersionString raw -o - Axolotl.app/Contents/Info.plist)"
+          test "$GITHUB_REF_NAME" = "v$version"
+          codesign --verify --deep --strict Axolotl.app
+          hdiutil verify Axolotl.dmg
+          ditto -c -k --sequesterRsrc --keepParent Axolotl.app Axolotl.zip
+          shasum -a 256 Axolotl.dmg Axolotl.zip > checksums-sha256.txt
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
