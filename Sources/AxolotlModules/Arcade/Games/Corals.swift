@@ -97,7 +97,7 @@ struct Reef {
 final class ReefGame: ObservableObject {
     @Published private(set) var reef = Reef()
     @Published private(set) var playing = false
-    @Published var pinned = false
+    @Published var pinned = true
 
     func toggle() {
         if reef.lost { reef = Reef() }
@@ -145,12 +145,16 @@ final class ReefPanel: NSPanel {
         super.sendEvent(event)
     }
 
+    static func centeredFrame(in visibleFrame: CGRect) -> CGRect {
+        let area = visibleFrame.insetBy(dx: 14, dy: 14)
+        let width = min(360, area.width)
+        let height = min(620, area.height)
+        return CGRect(x: area.midX - width / 2, y: area.midY - height / 2,
+                      width: width, height: height)
+    }
+
     func fit(on screen: NSScreen) {
-        let area = screen.visibleFrame.insetBy(dx: 14, dy: 14)
-        let size = CGSize(width: min(360, area.width), height: min(620, area.height))
-        let x = isVisible ? max(area.minX, min(frame.minX, area.maxX - size.width)) : area.maxX - size.width
-        let y = isVisible ? max(area.minY, min(frame.minY, area.maxY - size.height)) : area.midY - size.height / 2
-        setFrame(CGRect(origin: CGPoint(x: x, y: y), size: size), display: true)
+        setFrame(Self.centeredFrame(in: screen.visibleFrame), display: true)
     }
 }
 
@@ -168,6 +172,8 @@ enum CoralDesktop {
         window.backgroundColor = .clear
         window.isOpaque = false
         window.isMovableByWindowBackground = true
+        window.level = window.game.pinned ? .floating : .normal
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: CoralBoard(game: window.game, catalog: catalog, palette: palette))

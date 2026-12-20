@@ -2,6 +2,20 @@ import XCTest
 @testable import AxolotlModules
 
 final class DesktopGameTests: XCTestCase {
+    @MainActor func testCoralsCentersInUsableScreenArea() {
+        for area in [CGRect(x: 0, y: 75, width: 1800, height: 1054),
+                     CGRect(x: -1440, y: -180, width: 1365, height: 874),
+                     CGRect(x: 1920, y: 0, width: 800, height: 550)] {
+            let frame = ReefPanel.centeredFrame(in: area)
+            XCTAssertEqual(frame.midX, area.midX)
+            XCTAssertEqual(frame.midY, area.midY)
+            XCTAssertTrue(area.insetBy(dx: 14, dy: 14).contains(frame))
+            XCTAssertEqual(frame.width, 360)
+            XCTAssertEqual(frame.height, min(620, area.height - 28))
+        }
+        XCTAssertTrue(ReefGame().pinned)
+    }
+
     func testReefGravityChainsAndEdgeWrapping() {
         var reef = Reef()
         for x in 0..<4 {
