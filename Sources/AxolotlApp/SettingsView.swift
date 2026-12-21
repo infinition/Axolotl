@@ -26,6 +26,13 @@ public struct SettingsView: View {
                     .background(palette.elevated, in: Capsule())
                 }
 
+                if coordinator.displays.contains(where: { !$0.metrics.hasHardwareNotch }) {
+                    Toggle(coordinator.catalog.text("settings_transparent_collapsed"), isOn: $coordinator.transparentWhenCollapsed)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.foreground)
+                }
+
                 HStack(spacing: 8) {
                     Text(coordinator.catalog.text("settings_appearance"))
                         .font(.system(size: 10.5, weight: .semibold))

@@ -489,7 +489,7 @@ public struct BattleshipNotchView: View {
 
 enum FleetAtlas {
     static let images: [String: Image] = {
-        guard let url = Bundle.module.url(forResource: "Fleet", withExtension: "png"),
+        guard let url = AxolotlResources.modules?.url(forResource: "Fleet", withExtension: "png"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let atlas = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [:] }
         let frames: [String: CGRect] = [

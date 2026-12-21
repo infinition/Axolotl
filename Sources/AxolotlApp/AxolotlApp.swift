@@ -50,7 +50,7 @@ struct AxolotlApp: App {
             Label(
                 title: { Text(coordinator.catalog.text("app_name")) },
                 icon: {
-                    if let url = Bundle.module.url(forResource: "AxolotlMenuBar", withExtension: "svg"),
+                    if let url = AxolotlResources.app?.url(forResource: "AxolotlMenuBar", withExtension: "svg"),
                        let image = NSImage(contentsOf: url) {
                         Image(nsImage: image).renderingMode(.template)
                     } else {

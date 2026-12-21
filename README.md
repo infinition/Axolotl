@@ -14,7 +14,7 @@
 
 ## English
 
-Axolotl is a native macOS SwiftUI and AppKit application that turns the MacBook hardware notch (or a floating top-center pill on notchless displays) into an elastic, modular control hub and mini-game launcher.
+Axolotl is a native macOS SwiftUI and AppKit application that turns the MacBook hardware notch (or a control attached to the top edge on notchless displays) into an elastic, modular control hub and mini-game launcher.
 
 ![Compact playback with sample lyrics and volume alert](docs/screenshots/alert.png)
 
@@ -81,7 +81,7 @@ Axolotl is an independent open-source project licensed under the MIT License. It
 
 ## Français
 
-Axolotl est une application native macOS écrite en SwiftUI et AppKit qui transforme l'encoche matérielle du MacBook (ou une pilule flottante centrée sur les écrans sans encoche) en hub liquide modulaire et lanceur de mini-jeux de bureau.
+Axolotl est une application native macOS écrite en SwiftUI et AppKit qui transforme l'encoche matérielle du MacBook (ou une barre centrée contre le bord supérieur des écrans sans encoche) en hub liquide modulaire et lanceur de mini-jeux de bureau.
 
 ![Notch replié avec paroles de test et volume](docs/screenshots/alert.png)
 

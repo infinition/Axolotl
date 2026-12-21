@@ -36,14 +36,15 @@ public struct NotchScreenMetrics: Equatable, Sendable {
                 hasHardwareNotch: false,
                 closedWidth: 184,
                 closedHeight: 30,
-                topInset: 6
+                topInset: 0
             )
         }
         return compute(
             screenFrame: targetScreen.frame,
             safeAreaTop: targetScreen.safeAreaInsets.top,
             auxLeft: targetScreen.auxiliaryTopLeftArea,
-            auxRight: targetScreen.auxiliaryTopRightArea
+            auxRight: targetScreen.auxiliaryTopRightArea,
+            menuBarHeight: targetScreen.frame.maxY - targetScreen.visibleFrame.maxY
         )
     }
 
@@ -51,7 +52,8 @@ public struct NotchScreenMetrics: Equatable, Sendable {
         screenFrame: CGRect,
         safeAreaTop: CGFloat,
         auxLeft: CGRect?,
-        auxRight: CGRect?
+        auxRight: CGRect?,
+        menuBarHeight: CGFloat = 0
     ) -> NotchScreenMetrics {
         let hasNotch = safeAreaTop > 0
         if hasNotch {
@@ -74,8 +76,8 @@ public struct NotchScreenMetrics: Equatable, Sendable {
                 screenFrame: screenFrame,
                 hasHardwareNotch: false,
                 closedWidth: 184,
-                closedHeight: 30,
-                topInset: 6
+                closedHeight: menuBarHeight > 0 ? min(30, menuBarHeight) : 30,
+                topInset: 0
             )
         }
     }

@@ -141,6 +141,10 @@ public final class AxolotlCoordinator: ObservableObject {
         return list
     }
 
+    @Published var transparentWhenCollapsed = UserDefaults.standard.bool(forKey: "appearance.transparentWhenCollapsed") {
+        didSet { UserDefaults.standard.set(transparentWhenCollapsed, forKey: "appearance.transparentWhenCollapsed") }
+    }
+
     @Published var discreet = UserDefaults.standard.bool(forKey: "appearance.discreet") {
         didSet {
             UserDefaults.standard.set(discreet, forKey: "appearance.discreet")

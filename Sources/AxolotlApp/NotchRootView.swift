@@ -10,6 +10,10 @@ public struct NotchRootView: View {
     @ObservedObject public var display: NotchDisplayState
     @State private var isDropHovering = false
 
+    private var transparentWhenCollapsed: Bool {
+        effectiveState == .collapsed && !display.metrics.hasHardwareNotch && coordinator.transparentWhenCollapsed
+    }
+
     private var palette: AxolotlPalette {
         coordinator.preferences.theme.palette.customized(coordinator.accent)
     }
@@ -42,7 +46,7 @@ public struct NotchRootView: View {
             bottomCornerRadius: cornerRadius,
             dropletSag: coordinator.preferences.enableLiquidElasticity ? (isDropHovering ? 11 : coordinator.dropletSag) : 0,
             horizontalSkew: coordinator.preferences.enableLiquidElasticity ? coordinator.swipeSkew : 0,
-            isAttachedToTop: display.metrics.hasHardwareNotch
+            isAttachedToTop: display.metrics.topInset == 0
         )
     }
 
@@ -78,7 +82,7 @@ public struct NotchRootView: View {
                         .stroke(
                             isDropHovering
                                 ? palette.secondaryAccent.opacity(0.90)
-                                : (effectiveState == .collapsed && display.metrics.hasHardwareNotch ? .clear : palette.border),
+                                : ((transparentWhenCollapsed || (effectiveState == .collapsed && display.metrics.hasHardwareNotch)) ? .clear : palette.border),
                             style: StrokeStyle(lineWidth: isDropHovering ? 1.6 : 0.85, lineCap: .round, lineJoin: .round)
                         )
                 )
@@ -116,7 +120,9 @@ public struct NotchRootView: View {
 
     @ViewBuilder
     private var notchSurface: some View {
-        if coordinator.preferences.theme == .liquidGlass {
+        if transparentWhenCollapsed {
+            Color.clear
+        } else if coordinator.preferences.theme == .liquidGlass {
             glassSurface
         } else if coordinator.preferences.theme == .obsidian {
             liquidShape.fill(Color.black)

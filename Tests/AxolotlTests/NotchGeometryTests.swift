@@ -29,7 +29,7 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(metrics.topInset, 0)
     }
 
-    func testNotchlessDisplayFallsBackToFloatingPill() {
+    func testNotchlessDisplayAttachesToTop() {
         let metrics = NotchScreenMetrics.compute(
             screenFrame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
             safeAreaTop: 0,
@@ -37,8 +37,17 @@ final class NotchGeometryTests: XCTestCase {
             auxRight: nil
         )
         XCTAssertFalse(metrics.hasHardwareNotch)
-        XCTAssertEqual(metrics.topInset, 6)
+        XCTAssertEqual(metrics.topInset, 0)
         XCTAssertEqual(metrics.closedWidth, 184)
+    }
+
+    func testNotchlessDisplayFitsMenuBarOnSecondaryScreen() {
+        let metrics = NotchScreenMetrics.compute(
+            screenFrame: CGRect(x: -1440, y: 120, width: 1440, height: 900),
+            safeAreaTop: 0, auxLeft: nil, auxRight: nil, menuBarHeight: 24
+        )
+        XCTAssertEqual(metrics.collapsedNotchRect().maxY, 1020)
+        XCTAssertEqual(metrics.collapsedNotchRect().minY, 996)
     }
 
     func testHoverTriggerHugsTheNotchOnly() {
@@ -64,7 +73,7 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(approach.minY, 1123)
     }
 
-    func testPillModeHoverTriggerMatchesFloatingPill() {
+    func testPillModeHoverTriggerMatchesTopEdge() {
         let metrics = NotchScreenMetrics.compute(
             screenFrame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
             safeAreaTop: 0,
@@ -75,12 +84,12 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(notch.midX, 1280, accuracy: 1)
         XCTAssertEqual(notch.width, 184, accuracy: 0.5)
         XCTAssertEqual(notch.height, 30, accuracy: 0.5)
-        XCTAssertEqual(notch.maxY, 1434, accuracy: 0.5)
+        XCTAssertEqual(notch.maxY, 1440, accuracy: 0.5)
 
         let hover = metrics.hoverTriggerRect()
         XCTAssertEqual(hover.width, 204, accuracy: 0.5)
-        XCTAssertEqual(hover.minY, 1396, accuracy: 0.5)
-        XCTAssertEqual(hover.maxY, 1434, accuracy: 0.5)
+        XCTAssertEqual(hover.minY, 1402, accuracy: 0.5)
+        XCTAssertEqual(hover.maxY, 1440, accuracy: 0.5)
     }
 
     func testPanelFrameIsCenteredAtTopOfScreen() {
@@ -102,7 +111,7 @@ final class NotchGeometryTests: XCTestCase {
         )
         let size = metrics.fittedSize(CGSize(width: 564, height: 463))
         XCTAssertLessThanOrEqual(size.width, 388)
-        XCTAssertLessThanOrEqual(size.height, 286)
+        XCTAssertLessThanOrEqual(size.height, 292)
         XCTAssertEqual(size.width / size.height, 564.0 / 463, accuracy: 0.001)
         XCTAssertEqual(metrics.fittedSize(.zero), .zero)
     }

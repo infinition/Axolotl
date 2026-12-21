@@ -77,11 +77,11 @@ public struct TarotReadingRecord: Codable, Identifiable, Sendable {
 public enum TarotCardCatalogLoader {
     public static func load(_ language: AppLanguage) -> [String: TarotCardMeaning] {
         let fileName = "tarot-cards-\(language.rawValue)"
-        let url = Bundle.module.url(
+        let url = AxolotlResources.modules?.url(
             forResource: fileName,
             withExtension: "json",
             subdirectory: "Resources"
-        ) ?? Bundle.module.url(forResource: fileName, withExtension: "json")
+        ) ?? AxolotlResources.modules?.url(forResource: fileName, withExtension: "json")
         guard let url,
               let data = try? Data(contentsOf: url),
               let cards = try? JSONDecoder().decode([String: TarotCardMeaning].self, from: data) else {
@@ -107,11 +107,11 @@ public final class TarotArtCache {
         if let existing = cache.object(forKey: key) {
             return existing
         }
-        let url = Bundle.module.url(
+        let url = AxolotlResources.modules?.url(
             forResource: name,
             withExtension: "png",
             subdirectory: "Resources/CardArt"
-        ) ?? Bundle.module.url(
+        ) ?? AxolotlResources.modules?.url(
             forResource: name,
             withExtension: "png",
             subdirectory: "CardArt"
